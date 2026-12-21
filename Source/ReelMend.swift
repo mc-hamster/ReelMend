@@ -9,7 +9,7 @@ struct ReelMend: App {
     @State private var studio = Studio()
     @NSApplicationDelegateAdaptor(AppDelegate.self) private var delegate
     var body: some Scene {
-        Window("ReelMend 1.9.2",id:"reelmend") {
+        Window("ReelMend 2.0",id:"reelmend") {
             Workspace(studio:studio)
                 .onAppear {
                     delegate.studio = studio
@@ -115,7 +115,7 @@ struct Workspace: View {
         }
         .sheet(isPresented:$studio.guide) { Guide() }
         .sheet(isPresented:$studio.reviewing) {
-            if let result = studio.analysis { AnalysisDetails(result:result) }
+            if let result = studio.analysis { AnalysisDetails(result:result,look:studio.settings.reference) }
         }
         .alert("ReelMend",isPresented:Binding(get:{studio.error != nil},set:{if !$0 {studio.error = nil}})) {
             Button("OK",role:.cancel) {}
@@ -288,9 +288,9 @@ struct Guide: View {
                 Text("3   Check light and detail").font(.headline)
                 Text("Compare shows all corrections. AI split isolates AI detail. Smooth color estimates missing shades from nearby pixels and stable frames. Reduce Scene depth for intentional colored light. AI can change faces or lettering.")
                 Text("4   Review reference matches").font(.headline)
-                Text("Select Review matches. Uncheck incorrect pairs and use View match to jump to a corrected frame. In Advanced editor, adjust Color mix or turn off Extend to other shots.")
+                Text("Review matches and exclude wrong pairs. Keep the reference available. Auto sets color, detail, highlights, shadows and temporal recovery. Advanced editor adjusts each independently.")
                 Text("5   Check motion before exporting").font(.headline)
-                Text("Click the time to jump. Preview renders six seconds or two with AI. Switch AI off and on in the player. The still viewer skips temporal filters such as the rolling-band correction.")
+                Text("Click the time to jump. Preview renders six seconds or two with AI. Switch AI off and on in the player. Stills use adjacent frames for recovery. Preview also checks rolling bands and motion history.")
                 Text("6   Save a new copy").font(.headline)
                 Text("Choose Export movie and a new MP4 filename. You can scrub, compare, zoom and cancel during export. Afterward, play the saved movie, reveal it in Finder or start another restoration.")
             }.fixedSize(horizontal:false,vertical:true)

@@ -56,6 +56,26 @@ enum Media {
         return last
     }
 
+    // Obtain independent adjacent source frames for a still comparison.
+    // The video path uses a streaming, one-frame lookahead instead.
+    @concurrent static func context(_ current:Opened, settings:Settings) async throws -> FrameContext {
+        var context=FrameContext()
+        context.guide=try await ReferenceFeed().guide(settings,at:current.time)
+        guard settings.reconstruction.temporal>0 else {return context}
+        let movie=current.movie, delta=1/movie.fps
+        if current.time>delta*0.65, let prior=try? await frame(movie,at:current.time-delta),
+           prior.time<current.time, current.time-prior.time<2.1*delta {
+            context.before=prior.pixel
+        }
+        try Task.checkCancellation()
+        if current.time+delta<movie.seconds,let following=try? await frame(movie,at:current.time+delta),
+           following.time>current.time,following.time-current.time<2.1*delta {
+            context.after=following.pixel
+        }
+        try Task.checkCancellation()
+        return context
+    }
+
     @concurrent static func open(_ url: URL, report: Report) async throws -> Opened {
         guard url.isFileURL, FileManager.default.isReadableFile(atPath:url.path),
               ["mp4","mov","m4v","avi","mkv","webm","mts","m2ts","ts","mpg","mpeg","wmv","3gp","flv","vob","mxf","dv","qt","ogv"].contains(url.pathExtension.lowercased())
@@ -116,6 +136,7 @@ struct Stills: Sendable {
     let output: CGImage
     let withoutAI: CGImage
     let referenceMix: Int
+    let recoverySupport:SIMD3<Float>
     let strength: Int
     let fast: Bool
 }
@@ -124,16 +145,28 @@ actor Monitor {
     private var gpu: GPU?
     private var previous: CVReadOnlyPixelBuffer?
     private var original: CGImage?
-    private var baseline: (Settings,CGImage,Int)?
-    func draw(_ frame: Opened, _ settings: Settings) throws -> Stills {
+    private var baseline: (Settings,CGImage,Int,SIMD3<Float>)?
+    private var cachedContext:(UUID?,Bool,Bool,FrameContext)?
+    func draw(_ frame: Opened, _ settings: Settings) async throws -> Stills {
         try Task.checkCancellation()
+        let active=settings.usesRecovery, temporal=settings.reconstruction.temporal>0
+        let look=settings.reference?.id
+        let context:FrameContext
+        if previous === frame.pixel, let cachedContext, cachedContext.0==look,
+            cachedContext.1==active && cachedContext.2==temporal {
+            context=cachedContext.3
+        } else {
+            context=try await Media.context(frame,settings:settings)
+            try Task.checkCancellation()
+            cachedContext=(look,active,temporal,context)
+        }
         if gpu == nil { gpu = try GPU() }
         guard let gpu else { throw Problem("No Metal device.") }
         let movie = frame.movie
-        func picture(_ settings: Settings) throws -> CGImage {
+        func picture(_ settings: Settings, _ context:FrameContext=FrameContext()) throws -> CGImage {
             let size = settings.outputSize(movie.size)
             let pool = try CVMutablePixelBuffer.Pool(pixelBufferAttributes:size.attributes)
-            return try gpu.still(gpu.render(frame.pixel,movie:movie,settings:settings,pool:pool,temporal:false,time:frame.time))
+            return try gpu.still(gpu.render(frame.pixel,movie:movie,settings:settings,pool:pool,temporal:false,time:frame.time,context:context))
         }
         if previous !== frame.pixel {
             original = try picture(.init(tune:Tuning()))
@@ -146,11 +179,11 @@ actor Monitor {
         var copy = settings
         copy.aiDetail = 0
         copy.aiFast = true
-        if baseline?.0 != copy { baseline = (copy,try picture(copy),gpu.referenceMix) }
+        if baseline?.0 != copy { baseline = (copy,try picture(copy,context),gpu.referenceMix,gpu.recoverySupport) }
         guard let off = baseline?.1 else { throw Problem("Missing AI comparison.") }
         try Task.checkCancellation()
-        let on = settings.aiDetail>0 ? try picture(settings) : off
-        return Stills(input:original,output:on,withoutAI:off,referenceMix:baseline?.2 ?? 0,strength:Int(settings.aiDetail),fast:settings.aiFast)
+        let on = settings.aiDetail>0 ? try picture(settings,context) : off
+        return Stills(input:original,output:on,withoutAI:off,referenceMix:baseline?.2 ?? 0,recoverySupport:baseline?.3 ?? .zero,strength:Int(settings.aiDetail),fast:settings.aiFast)
     }
 }
 
@@ -281,13 +314,29 @@ struct Export: Sendable {
         var count = 0, previous = CMTime.invalid
         let startTime = ProcessInfo.processInfo.systemUptime
         var last = 0.0
-        while let sample = try await frames.next() {
+        let feed=ReferenceFeed()
+        let temporal=settings.reconstruction.temporal>0
+        var prior:CVReadOnlyPixelBuffer?
+        var pending=try await frames.next()
+        while let sample=pending {
             try Task.checkCancellation()
+            pending=try await frames.next()
             guard case .pixelBuffer(let pixel) = sample.content else { continue }
             let time = sample.presentationTimeStamp
             guard time.isNumeric, time.seconds.isFinite, !previous.isValid || time>previous else { continue }
+            var context=FrameContext()
+            if temporal {
+                let maxGap=2.1/movie.fps
+                if previous.isValid && (time-previous).seconds<maxGap { context.before=prior }
+                if let pending,case .pixelBuffer(let p)=pending.content,
+                   pending.presentationTimeStamp>time && (pending.presentationTimeStamp-time).seconds<maxGap {
+                    context.after=p
+                }
+                prior=pixel
+            }
+            context.guide=try await feed.guide(settings,at:time.seconds)
             let restored = try autoreleasepool {
-                try gpu.render(pixel,movie:movie,settings:settings,pool:pool,time:time.seconds)
+                try gpu.render(pixel,movie:movie,settings:settings,pool:pool,time:time.seconds,context:context)
             }
             try Task.checkCancellation()
             try await dest.append(restored,with:time)

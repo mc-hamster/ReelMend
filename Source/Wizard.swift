@@ -84,7 +84,7 @@ private struct WizardInputs: View {
         if studio.work == .opening { return "ReelMend is preparing the recording on this Mac. Your original file stays intact." }
         if step == .auto {
             return studio.action == "Matching reference"
-                ? "Auto checks the recording, finds matching frames and adjusts color, flicker and detail."
+                ? "Auto checks motion, matches scenes and measures color, blur and missing light and dark detail."
                 : "Auto is checking the light, flicker, framing and detail in your recording."
         }
         if step == .movie { return "Start with the original movie you want to fix and a clean color reference, such as a trailer for the same film." }
@@ -254,9 +254,17 @@ private struct ExportSummary: View {
                         if let report=studio.matched {
                             Text(report.names.joined(separator:", ")).foregroundStyle(Color.studioText)
                                 .lineLimit(2).truncationMode(.middle)
-                            Text(studio.settings.useReference && studio.referenceReady ? (studio.referenceCount == 1 ? "1 pair enabled" : "\(studio.referenceCount) pairs enabled") : "Reference color off")
+                            Text(studio.settings.useReference && studio.referenceReady ? (studio.referenceCount == 1 ? "1 pair enabled" : "\(studio.referenceCount) pairs enabled") : "Reference off")
+                            if studio.settings.useReference && studio.referenceReady {
+                                Text(studio.settings.reconstruction.summary).font(.callout)
+                                    .fixedSize(horizontal:false,vertical:true).monospacedDigit()
+                                CoverageLabel(studio:studio)
+                            }
                             Button("Review matches") {studio.showMatches=true}
-                        } else { Text("Using the recording alone").foregroundStyle(Color.studioText) }
+                        } else {
+                            Text("Recording only · Temporal recovery \(Int(studio.settings.reconstruction.temporal))")
+                                .foregroundStyle(Color.studioText)
+                        }
                         Button(studio.matched == nil ? "Add a reference…" : "Change reference…") { studio.choosingReference=true }
                             .buttonStyle(.plain).foregroundStyle(Color.aqua)
                     }

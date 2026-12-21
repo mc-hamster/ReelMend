@@ -1,4 +1,4 @@
-# ReelMend 1.9.2
+# ReelMend 2.0
 
 Native SwiftUI video restoration on Apple silicon, macOS 26 or later. The application ZIP is self-contained. Extract the whole app and copy it to Applications. No Homebrew, separate FFmpeg, Xcode or model download is needed to use ReelMend.
 
@@ -9,11 +9,27 @@ Native SwiftUI video restoration on Apple silicon, macOS 26 or later. The applic
 3. Auto starts immediately. It checks picture quality, matches frames and applies the correction. A feature-length recording may need several minutes to scan. The visual index stays in memory for further searches on the same recording and framing. A canceled or unsuccessful search preserves existing settings.
 4. Use **Compare** to see all adjustments. **AI split** isolates the texture model. **Review matches** displays each recording and reference pair. Uncheck an incorrect pairing to recalculate the color fit, or press **View match** to jump to it. **Details** explains the automatic choices.
 5. Choose **Export movie…** and save under a new MP4 filename. The default is HEVC Main 10 SDR with the first audio track if present. During export the viewer supports seeking, zoom, comparison and Help. Changes to render settings, opening a new source and starting other jobs are unavailable until completion. Cancel discards the unfinished file.
-6. Select **Play movie** in ReelMend, **Show in Finder**, **Back to settings**, or **Restore another movie…**. New Restoration (⌘N) also clears the current session. Keep the originals for future sessions. The export contains only picture and sound from the recording.
+6. Select **Play movie** in ReelMend, **Show in Finder**, **Back to settings**, or **Restore another movie…**. New Restoration (⌘N) also clears the current session. Keep the originals for future sessions. The export uses the recording’s timing and sound. Matched regions can receive texture and tonal information from your reference.
 
 ### Advanced editor
 
-Use **Advanced editor** to access manual adjustments, Auto (⇧⌘A), **Add Reference…** (⇧⌘R), crop and export options. Toggle **Reference color** to check just the reference effect. **Color mix** starts at 75%. The restored frame readout shows the actual amount at the playhead. Turn off **Extend to other shots** to limit adjustments to nearby, visually similar frames. Changing the crop clears matches. Use **Replace…** to refit after major tone changes. No reference media is bundled.
+Choose **Advanced editor** to access Auto (⇧⌘A), **Add Reference…** (⇧⌘R), framing, reconstruction and export options. Keep the reference available through the end of the export. A change to the crop clears the matches. Use **Replace…** to refit after major tone changes.
+
+### Reconstruction
+
+The wizard runs Auto, checks the motion in the source, and estimates the other four sliders when the reference matches. The strengths are upper limits for spatially varying, confidence-weighted corrections. Low evidence can produce zero. **Details** shows the recommended strengths and the union of eligible time windows. Coverage is an upper bound because only aligned regions within those windows qualify. Use **Auto levels** to restore the recommended values after a manual edit.
+
+| Control | How Auto decides | What the renderer does |
+| --- | --- | --- |
+| Reference color | Checks how much the color fit improved reserved patches | Combines a fitted curve with an edge-aware grid of local color differences |
+| Reference detail | Measures how much low-pass filtering brings the clean image closer to the recording | Transfers bounded brightness detail in aligned regions |
+| Highlight recovery | Counts bright areas with useful variation and evidence of loss in the recording | Blends supported highlight information from the guide |
+| Shadow recovery | Separately measures usable dark regions with different levels and local contrast | Recovers low-light variations without extending the donor image to unrelated shots |
+| Temporal recovery | Weighs noise, softness, banding, flicker and the fraction of stable neighboring frames | Reprojects the previous and following recorded frames, with local motion and cut checks |
+
+**Reconstruction** switches the four reference adjustments together. Temporal recovery remains independent. The still viewer uses adjacent frames for temporal recovery. A moving preview also uses motion history for the rolling-band filter and smooths aligned recovery signals within each verified sequence. **AI split** isolates the separate Core ML detail model.
+
+When **Extend to other shots** is on, a validated shared color transform and a bounded inverse of the estimated blur can affect other scenes. The blur adjustment requires consistent evidence across multiple matches. No trailer textures, highlights or shadows are transferred to an unrelated part of the recording. A trailer may contain different effects or a different creative grade. Review each pair and check motion for ghost edges.
 
 ### Editing and undo
 
@@ -30,15 +46,23 @@ Export captures the input and settings once. AVFoundation, Core ML, Metal and fi
 To open both files at launch, supply absolute paths to your local recording and reference.
 
 ```sh
-open -n "../build/ReelMend 1.9.2.app" --args --source "/path/to/recording.mkv" --reference "/path/to/trailer.mp4"
+open -n "../build/ReelMend 2.0.app" --args --source "/path/to/recording.mkv" --reference "/path/to/trailer.mp4"
 ```
 
 ### How matching works
 
 * AVFoundation decodes the recording into timestamped luma samples. VisualIndex.swift compensates for orientation, projective framing and symmetric black bars. On a typical feature it indexes four samples per second, subject to a memory cap. The reference can be cut in a different order or use a different frame rate.
-* Matching.swift uses Accelerate to compare normalized global and local contrast. It checks candidate geometry, gradients and neighboring timestamps. ReferenceMatcher.swift refines the best candidates using decoded presentation times within a short window. Each reference contributes up to 48 candidates before final verification. Repeated compositions, severe crops and very dark shots can defeat matching. Similarity reports a visual score, not a probability.
+* Matching.swift uses Accelerate to compare normalized global and local contrast. It checks candidate geometry, gradients and neighboring timestamps. ReferenceMatcher.swift refines the best candidates using decoded presentation times within a short window. Each reference contributes up to 120 candidates before final verification. Repeated compositions, severe crops and very dark shots can defeat matching. Similarity reports a visual score, not a probability.
 * The fit uses low-variance patches from the restored base and reference. Bright clipping, near-black pixels and high-contrast edges are excluded. The model is a regularized three-channel transform in log-odds space, with robust reweighting, separate limits for brightness and chroma and an error check on reserved patches. The fit skips AI texture and temporal filtering. Both the still and moving render paths apply the transform in Metal.
-* The individual fit is weighted by visual similarity and proximity within seven seconds of a matched frame. A weaker common fit is offered only for at least four separate 12-second time bins. Three rounds of validation withhold entire bins. At least two thirds of tested pairs must improve by over 4%, with a median improvement above 10%. If accepted, this correction can reach other scenes at 64% of the chosen mix. Check unmatched scenes separately. Trailer mastering and lighting can differ from the intended release.
+* The individual fit is weighted by visual similarity and proximity within seven seconds of a matched frame. A weaker common fit is offered only for at least four separate 12-second time bins. Three rounds of validation withhold entire bins. At least two thirds of tested pairs must improve by over 4%, with a median improvement above 10%. When accepted, a second calibration uses those held-out patches to choose distinct brightness and color strengths in four tonal ranges. The renderer transitions smoothly between ranges, limits sharpening at extreme levels and preserves faint shadow values above the recording’s black floor. Check unmatched scenes separately. Trailer mastering and lighting can differ from the intended release.
+
+For matched scenes, a second Metal pass compares the graded result against aligned reference regions. It uses local patch means, rejects large discrepancies and interpolates with edge-aware weights. The separate texture pass transfers luminance residuals. In other scenes only the shared model, source and neighboring recording frames are available.
+
+### Spatial and temporal checks
+
+Reconstruction.swift grows each verified pair in both directions until timing or structure disagrees. It maps recorded sensor coordinates into the clean frame using the crop, margins, orientation and match transform. Restore.metal refines the alignment on a 12-pixel grid at multiple search scales. A return search, neighborhood coherence and per-frame support checks suppress unreliable locations. The guide is decoded at the required time, independent of frame rate. Original stills are limited to 3840 pixels on the longest side.
+
+Capture calibration fits a sharp/blurred mixture in aligned patches. It estimates a compact model of exposure, color and blur. It does not train a neural network or produce HDR. Metal applies the local color residual after the reference curve, retaining detail in the source. The export worker reads one frame ahead and retains the previous sample and the prior recovery signal. This bounds memory independently of the movie duration apart from the capped search index and selected reference metadata.
 
 ## Building the app
 
@@ -46,7 +70,7 @@ Run the following from the Source directory on an Apple silicon Mac with Xcode i
 
 ```sh
 bash build.sh
-open "../build/ReelMend 1.9.2.app"
+open "../build/ReelMend 2.0.app"
 ```
 
 The Swift 6 build writes an ad-hoc signed app and `../build/ReelMend.zip`. Pass an absolute output directory to build.sh to change the destination. The Metal shader compiles locally at runtime. The icon is included and can be regenerated with `bash assets.sh`.

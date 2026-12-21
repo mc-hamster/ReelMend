@@ -88,7 +88,8 @@ final class Studio {
     }
     var autoApplied: Bool {
         guard let analysis else { return false }
-        return settings.tune == analysis.tune && settings.frame == analysis.frame && settings.aiDetail == analysis.aiDetail
+        let levels = settings.reference?.profile.levels(temporal:analysis.temporalRecovery) ?? .init(temporal:analysis.temporalRecovery)
+        return settings.tune == analysis.tune && settings.frame == analysis.frame && settings.aiDetail == analysis.aiDetail && settings.reconstruction == levels
     }
     var drawing = false
     var seeking = false
@@ -294,13 +295,14 @@ final class Studio {
             }
             base.reference=look
             base.useReference=true
-            base.referenceStrength=75
+            let temporal = auto?.temporalRecovery ?? self.analysis?.temporalRecovery ?? original.reconstruction.temporal
+            base.reconstruction=look.profile.levels(temporal:temporal)
             base.extendReference=look.common != nil
             self.excluded=[]
             self.matched=result
             self.settings=base
             self.mode = .result
-            self.message="Matched \(result.matches.count) pairs · Review or adjust the color mix."
+            self.message=String(format:"%d pairs · Up to %.1f s of aligned reference coverage",result.matches.count,look.eligibleSeconds)
             if let pair=result.matches.max(by:{$0.similarity<$1.similarity}) {
                 self.seek(pair.sourceTime)
             }
@@ -312,7 +314,12 @@ final class Studio {
     func togglePair(_ pair:MatchedPair) {
         guard let matched else {return}
         if excluded.contains(pair.id) { excluded.remove(pair.id) } else { excluded.insert(pair.id) }
+        let automatic = settings.reference?.profile.levels(temporal:settings.reconstruction.temporal)
+        let reapply = automatic == nil || settings.reconstruction == automatic
         settings.reference=matched.look(excluding:excluded)
+        if let look=settings.reference,reapply {
+            settings.reconstruction=look.profile.levels(temporal:settings.reconstruction.temporal)
+        }
         if settings.reference?.common==nil {settings.extendReference=false}
         message="\(referenceCount) reference pairs enabled"
     }
@@ -321,6 +328,7 @@ final class Studio {
         showMatches=false
         excluded=[]
         settings.reference=nil
+        settings.reconstruction = .init(temporal:settings.reconstruction.temporal)
         settings.useReference=true
         settings.extendReference=false
         message="Reference removed"

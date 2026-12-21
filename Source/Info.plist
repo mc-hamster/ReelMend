@@ -2,11 +2,11 @@
 <!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
 <plist version="1.0"><dict>
 <key>CFBundleExecutable</key><string>ReelMend</string>
-<key>CFBundleIdentifier</key><string>local.reelmend.studio.v192</string>
-<key>CFBundleDisplayName</key><string>ReelMend 1.9.2</string>
-<key>CFBundleName</key><string>ReelMend 1.9.2</string>
-<key>CFBundleShortVersionString</key><string>1.9.2</string>
-<key>CFBundleVersion</key><string>12</string>
+<key>CFBundleIdentifier</key><string>local.reelmend.studio.v20</string>
+<key>CFBundleDisplayName</key><string>ReelMend 2.0</string>
+<key>CFBundleName</key><string>ReelMend 2.0</string>
+<key>CFBundleShortVersionString</key><string>2.0</string>
+<key>CFBundleVersion</key><string>13</string>
 <key>CFBundleIconFile</key><string>ReelMend.icns</string>
 <key>CFBundlePackageType</key><string>APPL</string>
 <key>NSHumanReadableCopyright</key><string>Copyright © 2026 ReelMend contributors. GPL-3.0-only.</string>

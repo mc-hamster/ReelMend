@@ -7,7 +7,7 @@ out="${1:-../build}"
 # Stage off synchronized storage so metadata added by a file provider is not signed.
 stage=$(mktemp -d)
 trap 'rm -rf "$stage"' EXIT
-app="$stage/ReelMend 1.9.2.app"
+app="$stage/ReelMend 2.0.app"
 resources="$app/Contents/Resources"
 helper="$app/Contents/Helpers/ffmpeg"
 mkdir -p "$app/Contents/MacOS" "$app/Contents/Helpers" "$resources/FFmpeg" "$out"
@@ -30,7 +30,7 @@ chmod 644 "$resources/FFmpeg/"*
 bash check-helper.sh "$helper"
 
 swiftc -Xcc -DACCELERATE_NEW_LAPACK -target arm64-apple-macos26.0 -O -whole-module-optimization -swift-version 6 -framework AVKit \
-    Model.swift Tracking.swift VisualIndex.swift Matching.swift ReferenceColor.swift ReferenceMatcher.swift SceneColor.swift BandScan.swift Neural.swift GPU.swift Media.swift Auto.swift \
+    Model.swift Tracking.swift VisualIndex.swift Matching.swift Reconstruction.swift ReferenceColor.swift ReferenceMatcher.swift SceneColor.swift BandScan.swift Neural.swift GPU.swift Media.swift Auto.swift \
     Studio.swift Editor.swift Wizard.swift ReelMend.swift -o "$app/Contents/MacOS/ReelMend"
 cp -X Info.plist "$app/Contents/"
 cp -X Restore.metal ReelMend.icns Credits.rtf "$resources/"
@@ -45,6 +45,6 @@ codesign "${signing[@]}" --identifier local.reelmend.converter "$helper"
 codesign "${signing[@]}" "$app"
 codesign --verify --strict --deep "$app"
 ditto -c -k --keepParent --norsrc --noextattr "$app" "$out/ReelMend.zip"
-ditto --norsrc --noextattr "$app" "$out/ReelMend 1.9.2.app"
-codesign --verify --deep "$out/ReelMend 1.9.2.app"
-echo "Built $out/ReelMend 1.9.2.app"
+ditto --norsrc --noextattr "$app" "$out/ReelMend 2.0.app"
+codesign --verify --deep "$out/ReelMend 2.0.app"
+echo "Built $out/ReelMend 2.0.app"

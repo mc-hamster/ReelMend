@@ -99,7 +99,11 @@ struct Settings: Equatable, Sendable {
     var aiFast = true
     var reference: ReferenceLook?
     var useReference = true
-    var referenceStrength = 75.0
+    var reconstruction = ReconstructionLevels()
+    var referenceStrength:Double {
+        get { reconstruction.color }
+        set { reconstruction.color = newValue }
+    }
     var extendReference = false
     func outputSize(_ input: Size) -> Size {
         let ratio = frame.aspect.value(input)

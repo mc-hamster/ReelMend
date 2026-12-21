@@ -94,6 +94,7 @@ struct MatchReport: Sendable {
         let pairs=matches.filter{ !excluding.contains($0.id) }
         guard !pairs.isEmpty else { return nil }
         var common:ColorTransform?
+        var calibration=SharedResponse.Calibration()
         let groups=Dictionary(grouping:pairs){Int($0.sourceTime/12)}
         if groups.count>=4 {
             let ordered=groups.keys.sorted()
@@ -103,6 +104,7 @@ struct MatchReport: Sendable {
                 let test=ordered.enumerated().filter { $0.offset%3 == fold }.flatMap{groups[$0.element] ?? []}
                 let model=ColorFit.fit(train.flatMap { $0.patches })
                 for pair in test {
+                    calibration.record(model,pair)
                     let base=pair.before
                     changes.append((base-ColorFit.error(model,pair.validation))/max(0.015,base))
                 }
@@ -111,7 +113,11 @@ struct MatchReport: Sendable {
                 common=ColorFit.fit(pairs.flatMap { $0.patches })
             }
         }
-        return ReferenceLook(frame:framing,common:common,anchors:pairs.map { $0.anchor })
+        let anchors=pairs.map { $0.anchor }
+        let profile=CaptureProfile.aggregate(anchors.map(\.profile))
+        let reliable=anchors.filter{$0.profile.support>0.10 && $0.profile.blur>0.12}
+        let shared=groups.count>=4 && reliable.count*3>=anchors.count*2 ? profile.blur : 0
+        return ReferenceLook(frame:framing,common:common,anchors:anchors,profile:profile,sharedBlur:shared,response:calibration.response())
     }
 }
 
@@ -146,18 +152,18 @@ actor ReferenceMatcher {
                let src=CGImageSourceCreateWithURL(url as CFURL,nil),
                let image=CGImageSourceCreateThumbnailAtIndex(src,0,[
                 kCGImageSourceCreateThumbnailFromImageAlways:true,kCGImageSourceCreateThumbnailWithTransform:true,
-                kCGImageSourceThumbnailMaxPixelSize:1400] as CFDictionary) {
+                kCGImageSourceThumbnailMaxPixelSize:3840] as CFDictionary) {
                 let input=try Swatch(image)
                 result=try await Self.verify(movie:movie,settings:settings,source:source,reference:nil,photo:image,
                     name:url.lastPathComponent,images:[input.fingerprint(time:0)],report:step)
             } else {
                 let ref=try await Media.open(url,report:step).movie
-                defer { if ref.temporary { try? FileManager.default.removeItem(at:ref.url) } }
+                let retained=try ReferenceSource(movie:ref,image:nil,ownsConversion:true)
                 let index=try await VisualIndex.scan(ref,frame:Frame(),interval:max(Self.referenceInterval(ref.seconds),ref.seconds/1400)) { f,t in
                     step(f*0.15,"Reference · "+t)
                 }
                 result=try await Self.verify(movie:movie,settings:settings,source:source,reference:ref,photo:nil,
-                    name:url.lastPathComponent,images:index.frames,report:step)
+                    name:url.lastPathComponent,images:index.frames,retained:retained,report:step)
             }
             total+=result.referenceCount
             for pair in result.matches {
@@ -176,7 +182,7 @@ actor ReferenceMatcher {
 
     // The production and regression paths call the same matching and estimation code.
     @concurrent static func verify(movie:Movie, settings:Settings,source:VisualIndex,reference:Movie?,photo:CGImage?,
-                       name:String,images:[MatchFrame],report:Report) async throws -> MatchReport {
+                       name:String,images:[MatchFrame],retained:ReferenceSource?=nil,report:Report) async throws -> MatchReport {
         let candidates=try FrameSearch.retrieve(source:source,references:images,video:reference != nil){ f,t in report(0.15+0.39*f,t) }
         var chosen=[Candidate]()
         let spacing=movie.seconds<15 ? 0.35 : 1.60
@@ -188,8 +194,9 @@ actor ReferenceMatcher {
             let time=source.frames[c.source].time
             if chosen.contains(where:{abs(source.frames[$0.source].time-time)<spacing}) { continue }
             chosen.append(c)
-            if chosen.count==48 {break}
+            if chosen.count==120 {break}
         }
+        let asset=try retained ?? ReferenceSource(movie:reference,image:photo)
         let gpu=try GPU()
         let pool=try CVMutablePixelBuffer.Pool(pixelBufferAttributes:Size(w:576,h:324).attributes)
         var base=settings
@@ -213,10 +220,12 @@ actor ReferenceMatcher {
             let sample=try await Media.frame(movie,at:best.time)
             let src=try Swatch(gpu.still(gpu.render(sample.pixel,movie:movie,settings:base,pool:pool,temporal:false)))
             let dest:Swatch
+            let donor:CVReadOnlyPixelBuffer
             if let ref=reference {
                 let data=try await Media.frame(ref,at:r.time)
+                donor=data.pixel
                 dest=try Swatch(gpu.still(gpu.render(data.pixel,movie:ref,settings:Settings(tune:Tuning()),pool:pool,temporal:false)))
-            } else if let photo { dest=try Swatch(photo) } else {continue}
+            } else if let photo,let still=asset.photo { donor=still;dest=try Swatch(photo) } else {continue}
             var train=[Patch](), check=[Patch]()
             var lit=0, dark=0
             for y in 2..<20 {
@@ -239,8 +248,23 @@ actor ReferenceMatcher {
             guard train.count>=58,check.count>=18,lit>=6,dark>=6 else {continue}
             let correction=ColorFit.fit(train)
             let prior=ColorFit.error(ColorTransform(),check),after=ColorFit.error(correction,check)
-            guard after < prior*0.96,after<0.135 else {continue}
-            let anchor=ReferenceAnchor(sourceTime:sample.time,box:best.box,descriptor:descriptor,grade:correction)
+            let goodColor = after < prior*0.96 && after<0.135
+            let quality=min(1,max(0,(score-0.72)*4.3))
+            let transform=ReferenceTrack.transform(movie:movie,frame:settings.frame,box:best.box,
+                                                   dest:r.box,alignment:alignment,asset:asset)
+            var profile=try gpu.calibrate(sample.pixel,guide:ReferenceSample(pixels:donor,mapping:transform,quality:quality,identity:sample.time))
+            profile.confidence=quality
+            if goodColor {
+                let gain=(prior-after)/max(0.015,prior)
+                profile.color=min(1,0.12+0.60*gain+min(0.28,prior*2))*min(1,0.70+0.4*quality)
+            }
+            // Matching may still carry spatial evidence when both grades agree.
+            guard goodColor || (prior<0.060 && score>0.90 && profile.support>0.25 &&
+                                max(profile.detail,profile.bright,profile.dark)>0.12) else {continue}
+            let span=ReferenceTrack.interval(source:source,refs:images,index:c.reference,best:best,warp:alignment,fps:movie.fps)
+            let track=ReferenceTrack(asset:asset,center:sample.time,origin:r.time,start:span.0,end:span.1,mapping:transform,quality:quality)
+            let anchor=ReferenceAnchor(sourceTime:sample.time,box:best.box,descriptor:descriptor,
+                                       grade:goodColor ? correction:ColorTransform(),track:track,profile:profile)
             let refAspect=photo.map{Double($0.width)/Double($0.height)} ?? reference?.size.ratio ?? movie.size.ratio
             pairs.append(MatchedPair(sourceTime:sample.time,referenceTime:reference == nil ? nil:r.time,
                         name:name,similarity:score,sourceAspect:settings.frame.aspect.value(movie.size),

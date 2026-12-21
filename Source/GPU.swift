@@ -9,6 +9,7 @@ private struct Controls {
     var matrix: simd_float3x3
     var detail, light, motion, shift, cycle, balance, scene, chroma: SIMD4<Float>
     var referenceR, referenceG, referenceB, referenceMix: SIMD4<Float>
+    var recovery, availability, sharedLight, sharedTint: SIMD4<Float>
 }
 
 // Each GPU instance is confined to one serial render or preview job.
@@ -17,7 +18,15 @@ final class GPU {
     private let queue: MTLCommandQueue
     private let measure, inspectDetail, clean, finish, packVideo10: MTLComputePipelineState
     private var deepSurface: MTLTexture?
+    private let measureLocalColor, applyLocalColor: MTLComputePipelineState
     private let cache: CVMetalTextureCache
+    private let blockFlow, projectReference, captureProbe, recoverSignal, regularizeField: MTLComputePipelineState
+    private var working=[String:MTLTexture]()
+    private var motionVotes: MTLBuffer?
+    private var lastGuide:Double?
+    private var signalIndex=0
+    private var lastTime = -1.0
+    private(set) var recoverySupport=SIMD3<Float>.zero
     private let grid: MTLBuffer
     private let colors: MTLBuffer
     private var scene = SceneColor()
@@ -54,6 +63,13 @@ final class GPU {
             guard let fn = library.makeFunction(name:name) else { throw Problem("Missing GPU filter \(name).") }
             return try d.makeComputePipelineState(function:fn)
         }
+        measureLocalColor=try shader("measureLocalColor")
+        applyLocalColor=try shader("applyLocalColor")
+        blockFlow=try shader("blockFlow")
+        regularizeField=try shader("regularizeField")
+        projectReference=try shader("projectReference")
+        captureProbe=try shader("captureProbe")
+        recoverSignal=try shader("recoverSignal")
         packVideo10 = try shader("packVideo10")
         inspectDetail = try shader("inspectDetail")
         measure = try shader("measure"); clean = try shader("clean"); finish = try shader("finishFrame")
@@ -129,8 +145,155 @@ final class GPU {
         }
     }
 
+    private func workTexture(_ name:String,_ w:Int,_ h:Int) throws -> MTLTexture {
+        if let old=working[name],old.width==w && old.height==h {return old}
+        let desc=MTLTextureDescriptor.texture2DDescriptor(pixelFormat:.rgba16Float,width:w,height:h,mipmapped:false)
+        desc.usage=[.shaderRead,.shaderWrite]
+        desc.storageMode = .private
+        guard let texture=device.makeTexture(descriptor:desc) else {throw Problem("Insufficient memory for reconstruction.")}
+        working[name]=texture
+        return texture
+    }
+
+    private struct Motion {
+        let field:MTLTexture
+        let image:MTLTexture
+        let confidence:Float
+        let profile:CaptureProfile
+    }
+
+    private func motion(_ raw:MTLTexture,_ other:CVReadOnlyPixelBuffer,_ name:String,
+                        transform:simd_float3x3?=nil, measureBlur:Bool=false,
+                        retain:inout [CVMetalTexture]) throws -> Motion {
+        var mapped:(CVMetalTexture,MTLTexture)?
+        try other.withUnsafeBuffer { pixel in mapped=try texture(pixel) }
+        guard let (handle,input)=mapped else {throw Problem("Cannot map the reconstruction frame.")}
+        retain.append(handle)
+        let width=(raw.width+11)/12,height=(raw.height+11)/12,count=width*height
+        let field=try workTexture(name,width,height)
+        guard let cmd=queue.makeCommandBuffer() else {throw Problem("Could not measure local motion.")}
+        var image=input
+        if var transform {
+            image=try workTexture("projected",raw.width,raw.height)
+            try dispatch(projectReference,cmd,raw.width,raw.height) { encoder in
+                encoder.setTexture(input,index:0)
+                encoder.setTexture(image,index:1)
+                encoder.setBytes(&transform,length:MemoryLayout<simd_float3x3>.stride,index:0)
+            }
+        }
+        if (motionVotes?.length ?? 0)<count*8 {motionVotes=device.makeBuffer(length:count*8,options:.storageModeShared)}
+        guard let motionVotes else {throw Problem("Motion analysis buffer unavailable.")}
+        var nearby:UInt32=transform == nil ? 1:0
+        try dispatch(blockFlow,cmd,width,height) { encoder in
+            encoder.setTexture(raw,index:0);encoder.setTexture(image,index:1);encoder.setTexture(field,index:2)
+            encoder.setBuffer(motionVotes,offset:0,index:0)
+            encoder.setBytes(&nearby,length:4,index:1)
+        }
+        var aligned=field
+        if transform != nil {
+            aligned=try workTexture("smoothed",width,height)
+            try dispatch(regularizeField,cmd,width,height){encoder in
+                encoder.setTexture(field,index:0); encoder.setTexture(aligned,index:1)
+            }
+        }
+        var measurements:MTLBuffer?
+        if measureBlur {
+            guard let buffer=device.makeBuffer(length:count*16,options:.storageModeShared) else {throw Problem("Capture analysis buffer unavailable.")}
+            measurements=buffer
+            try dispatch(captureProbe,cmd,width,height){encoder in
+                encoder.setTexture(raw,index:0);encoder.setTexture(image,index:1);encoder.setTexture(aligned,index:2)
+                encoder.setBuffer(buffer,offset:0,index:0)
+            }
+        }
+        try complete(cmd)
+        let votes=motionVotes.contents().assumingMemoryBound(to:SIMD2<Float>.self)
+        var support:Float=0,distance:Float=0, samples:Float=0
+        for y in (height/10)..<(height-height/8) {
+            for x in (width/12)..<(width-width/12) {
+                let vote=votes[y*width+x]
+                support+=vote.x
+                distance+=min(0.4,vote.y)
+                samples+=1
+            }
+        }
+        support/=max(1,samples);distance/=max(1,samples)
+        let confidence:Float
+        if nearby != 0 {
+            confidence=min(1,max(0,(support-0.30)*3.0))*min(1,max(0,(0.145-distance)*15))
+        } else {
+            confidence=min(1,max(0,(support-0.035)*8))*min(1,max(0,(0.32-distance)*10))
+        }
+        var profile=CaptureProfile(support:support)
+        if let measurements {
+            let p=measurements.contents().assumingMemoryBound(to:SIMD4<Float>.self)
+            var mass:Float=0, blur:Float=0, light:Float=0, dark:Float=0
+            for i in 0..<count {
+                let v=p[i], weight=votes[i].x
+                mass+=weight*v.y
+                blur+=weight*v.y*v.x
+                light+=weight*v.z
+                dark+=weight*v.w
+            }
+            profile.blur=mass>4 ? blur/mass:0
+            profile.detail=min(1,profile.blur*1.35)*min(1,mass/max(1,samples)*32)
+            let brightFraction=light/max(1,samples), shadowFraction=dark/max(1,samples)
+            profile.bright=brightFraction/(brightFraction+0.008)
+            profile.dark=shadowFraction/(shadowFraction+0.018)
+        }
+        return Motion(field:aligned,image:image,confidence:confidence,profile:profile)
+    }
+
+    func calibrate(_ source:CVReadOnlyPixelBuffer,guide:ReferenceSample) throws -> CaptureProfile {
+        try source.withUnsafeBuffer { input in
+            let (cv,raw)=try texture(input)
+            var retained=[cv]
+            defer {withExtendedLifetime(retained){}}
+            return try motion(raw,guide.pixels,"donor",transform:guide.mapping,measureBlur:true,retain:&retained).profile
+        }
+    }
+
+    private func evidence(_ src:MTLTexture, context:FrameContext, temporal:Bool, time:Double,
+                          levels:SIMD4<Float>, ai:Float, retain:inout [CVMetalTexture]) throws -> (Motion?,Motion?,MTLTexture?,Float) {
+        let strength=levels.w
+        func neighbor(_ pixel:CVReadOnlyPixelBuffer?,_ name:String) throws -> Motion? {
+            guard strength>0,let pixel else {return nil}
+            return try motion(src,pixel,name,retain:&retain)
+        }
+        let previous=try neighbor(context.before,"past")
+        let following=try neighbor(context.after,"future")
+        let continuity=temporal && time>lastTime && time-lastTime<0.14
+        lastTime=time
+        guard let guide=context.guide else {
+            lastGuide=nil
+            return (previous,following,nil,0)
+        }
+        let local=try motion(src,guide.pixels,"donor",transform:guide.mapping,retain:&retain)
+        let confidence=guide.quality*local.confidence
+        guard confidence>0.01 else {
+            lastGuide=nil
+            return (previous,following,nil,0)
+        }
+        let next=try workTexture("signal\(signalIndex)",src.width,src.height)
+        let prior=working["signal\(1-signalIndex)"]
+        let historyWeight=continuity && lastGuide==guide.identity && prior != nil ? (previous?.confidence ?? 0)*strength*0.70 : 0
+        var gains=SIMD4<Float>(confidence,historyWeight,ai,0)
+        var levels=levels
+        guard let cmd=queue.makeCommandBuffer() else {throw Problem("Could not align reference detail.")}
+        try dispatch(recoverSignal,cmd,src.width,src.height) { encoder in
+            encoder.setTexture(src,index:0);encoder.setTexture(local.image,index:1)
+            encoder.setTexture(local.field,index:2);encoder.setTexture(previous?.field ?? local.field,index:3)
+            encoder.setTexture(prior ?? src,index:4);encoder.setTexture(next,index:5)
+            encoder.setBytes(&gains,length:16,index:0)
+            encoder.setBytes(&levels,length:16,index:1)
+        }
+        try complete(cmd)
+        signalIndex=1-signalIndex
+        lastGuide=guide.identity
+        return (previous,following,next,confidence)
+    }
+
     func render(_ source: CVReadOnlyPixelBuffer, movie: Movie, settings s: Settings,
-                pool: CVMutablePixelBuffer.Pool, temporal: Bool = true, time:Double = 0) throws -> CVReadOnlyPixelBuffer {
+                pool: CVMutablePixelBuffer.Pool, temporal: Bool = true, time:Double = 0, context frames:FrameContext = FrameContext()) throws -> CVReadOnlyPixelBuffer {
         let output = try pool.makeMutablePixelBuffer()
         try source.withUnsafeBuffer { input in
             try output.withUnsafeBuffer { dst in
@@ -167,13 +330,20 @@ final class GPU {
                     let mapping = s.frame.transform(orientation:movie.orientation)
                     var correction = SIMD4<Float>.zero, bias = SIMD2<Float>.zero
                     var grade = ColorTransform()
-                    var influence:Float=0
+                    var influence:Float=0, sharedFraction:Float=0
                     let useReference = s.useReference && s.reference != nil && s.referenceStrength>0 && s.reference?.frame == s.frame
+                    let levels=s.reconstruction
+                    let temporalAmount=Float(levels.temporal/100)
+                    let recovery=SIMD4<Float>(Float(levels.detail/100),Float(levels.highlights/100),Float(levels.shadows/100),temporalAmount)
+                    let (past,future,signal,matched)=try evidence(src,context:frames,temporal:temporal,time:time,levels:recovery,ai:Float(s.aiDetail/100),retain:&refs)
+                    let previousWeight=past?.confidence ?? 0,nextWeight=future?.confidence ?? 0
+                    recoverySupport=SIMD3(matched,previousWeight,nextWeight)
+                    let blur:Float = s.usesRecovery && s.extendReference ? (s.reference?.sharedBlur ?? 0):0
                     if useReference || t.sceneDepth>0 || temporal && (t.flicker+t.bands+t.steady+t.noise+s.aiDetail+t.smoothColor)>0 {
                         let map = try measureLuma(src)
                         if temporal { fix = tracker.update(map,t) }
                         if useReference, let look=s.reference {
-                            (grade,influence) = look.color(for:time,light:map,map:mapping,extend:s.extendReference)
+                            (grade,influence,sharedFraction) = look.color(for:time,light:map,map:mapping,extend:s.extendReference)
                         }
                         if t.sceneDepth>0 {
                             let samples = UnsafeBufferPointer(start:colors.contents().assumingMemoryBound(to:SIMD4<Float>.self),count:192*108)
@@ -181,7 +351,9 @@ final class GPU {
                                             strength:Float(t.sceneDepth/100),temporal:temporal,fps:movie.fps)
                         }
                     }
-                    referenceMix = Int((influence * Float(s.referenceStrength)).rounded())
+                    let response=s.reference?.response ?? SharedResponse()
+                    let maxShared=max(simd_reduce_max(response.light),simd_reduce_max(response.tint))
+                    referenceMix = Int((influence * Float(s.referenceStrength)*(1-sharedFraction*(1-maxShared))).rounded())
                     let period = temporal && t.bands>0 ? t.bandPeriod : 0
                     let layers = max(1,period-1)
                     let rw = period>0 ? src.width : 1, rh = period>0 ? src.height : 1
@@ -207,9 +379,13 @@ final class GPU {
                         balance:.init(Float(t.neutralBlacks/100),Float(t.smoothColor/100),0,0),
                         scene:correction,chroma:.init(bias.x,bias.y,0,0),
                         referenceR:grade.red,referenceG:grade.green,referenceB:grade.blue,
-                        referenceMix:.init(influence*Float(s.referenceStrength/100),0,0,0))
+                        referenceMix:.init(influence*Float(s.referenceStrength/100),sharedFraction,0,0),
+                        recovery:recovery,availability:.init(previousWeight,nextWeight,matched,blur),
+                        sharedLight:response.light,sharedTint:response.tint)
                     try dispatch(clean,cmd,src.width,src.height) { e in
                         e.setTexture(src,index:0); e.setTexture(history,index:1); e.setTexture(next,index:2); e.setTexture(recent,index:3)
+                        e.setTexture(past?.image ?? src,index:4);e.setTexture(future?.image ?? src,index:5)
+                        e.setTexture(past?.field ?? src,index:6);e.setTexture(future?.field ?? src,index:7)
                         e.setBytes(&c,length:MemoryLayout<Controls>.stride,index:0)
                         fix.rowGain.withUnsafeBytes { e.setBytes($0.baseAddress!,length:$0.count,index:1) }
                     }
@@ -251,11 +427,27 @@ final class GPU {
                         }
                         c.cycle.w = 1
                     }
+                    let localColor=matched>0 && c.referenceMix.x>0
+                    let baseOutput=localColor ? try workTexture("baseOutput",out.width,out.height) : out
                     try dispatch(finish,cmd,out.width,out.height) { e in
-                        e.setTexture(next,index:0); e.setTexture(out,index:1)
+                        e.setTexture(next,index:0); e.setTexture(baseOutput,index:1)
                         e.setTexture(detail,index:2); e.setTexture(prior,index:3); e.setTexture(history,index:4)
                         e.setTexture(context,index:5); e.setTexture(lastContext,index:6)
+                        e.setTexture(signal ?? src,index:7)
                         e.setBytes(&c,length:MemoryLayout<Controls>.stride,index:0)
+                    }
+                    if localColor, let canvas=working["projected"],let field=working["smoothed"] {
+                        let grid=try workTexture("localColor",max(1,src.width/22),max(1,src.height/22))
+                        try dispatch(measureLocalColor,cmd,grid.width,grid.height) { e in
+                            e.setTexture(baseOutput,index:0);e.setTexture(canvas,index:1)
+                            e.setTexture(field,index:2);e.setTexture(grid,index:3)
+                            e.setBytes(&c,length:MemoryLayout<Controls>.stride,index:0)
+                        }
+                        var weight=c.referenceMix.x
+                        try dispatch(applyLocalColor,cmd,out.width,out.height) { e in
+                            e.setTexture(baseOutput,index:0);e.setTexture(grid,index:1);e.setTexture(out,index:2)
+                            e.setBytes(&weight,length:4,index:0)
+                        }
                     }
                     if deep {
                         let (yCV,y)=try plane(dst,0)

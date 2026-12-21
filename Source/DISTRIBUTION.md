@@ -74,7 +74,7 @@ Only after Apple reports Accepted, staple the ticket to the app, verify
 the result and create a new ZIP including the ticket.
 
 ```sh
-app="$release/ReelMend 1.9.2.app"
+app="$release/ReelMend 2.0.app"
 xcrun stapler staple "$app"
 xcrun stapler validate "$app"
 codesign --verify --strict --deep "$app"

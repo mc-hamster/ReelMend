@@ -17,6 +17,9 @@ struct Controls {
     float4 scene; // extra black offset, shape, highlight restraint, cast confidence
     float4 chroma; // measured R-G and B-G shadow bias
     float4 referenceR, referenceG, referenceB, referenceMix;
+    float4 recovery; // detail, highlights, shadows, temporal
+    float4 availability; // previous, following, aligned guide, fitted blur
+    float4 sharedLight,sharedTint;
 };
 
 kernel void measure(texture2d<float,access::sample> src [[texture(0)]],
@@ -30,11 +33,217 @@ kernel void measure(texture2d<float,access::sample> src [[texture(0)]],
     color[id.y*192+id.x]=float4(total/16,Y(total)/16);
 }
 
+// Motion fields are estimated in the recording's sensor coordinates. Each
+// 12-pixel cell refines a broad alignment down to fractions of a pixel.
+kernel void projectReference(texture2d<float,access::sample> reference [[texture(0)]],
+                             texture2d<float,access::write> canvas [[texture(1)]],
+                             constant float3x3 &warp [[buffer(0)]], uint2 id [[thread_position_in_grid]]) {
+    float2 p=(float2(id)+.5f)/float2(canvas.get_width(),canvas.get_height());
+    float3 a=warp*float3(p,1);
+    float2 uv=a.xy/a.z;
+    bool inside=all(uv>0.f)&&all(uv<1.f);
+    canvas.write(float4(reference.sample(linearS,saturate(uv)).rgb,inside?1.f:0.f),id);
+}
+
+using InputImage=texture2d<float,access::sample>;
+float gray(InputImage a,float2 p){return Y(a.sample(linearS,p).rgb);}
+float3 medium(InputImage a,float2 p,float2 step) {
+    float2 t=float2(step.x,-step.y);
+    return (a.sample(linearS,p+step).rgb+a.sample(linearS,p-step).rgb+
+            a.sample(linearS,p+t).rgb+a.sample(linearS,p-t).rgb)*.25f;
+}
+
+// Normalized patch cost is insensitive to a brightness or gain discrepancy.
+// Also constrain absolute differences for neighbors from the same camera.
+float patchCost(InputImage a,InputImage b,float2 p,float2 q,float2 pitch,bool nearby) {
+    float sa=0,sb=0,aa=0,bb=0,ab=0;
+    for(int j=-2;j<=2;j++) for(int i=-2;i<=2;i++) {
+        float2 offset=pitch*float2(i,j);
+        float x=gray(a,p+offset), y=gray(b,q+offset);
+        sa+=x;sb+=y;aa+=x*x;bb+=y*y;ab+=x*y;
+    }
+    float va=max(0.f,aa-sa*sa*.04f),vb=max(0.f,bb-sb*sb*.04f);
+    float epsilon=nearby?.0012f:.0001f;
+    float ncc=clamp((ab-sa*sb*.04f+epsilon)*rsqrt((va+epsilon)*(vb+epsilon)),-1.f,1.f);
+    float diff=abs(sa-sb)*.04f;
+    return 1-ncc+(nearby ? min(.8f,diff*2.5f):max(0.f,diff-.18f)*.55f);
+}
+
+kernel void blockFlow(InputImage a [[texture(0)]], InputImage b [[texture(1)]],
+                      texture2d<float,access::write> field [[texture(2)]],
+                      device float2 *vote [[buffer(0)]], constant uint &neighbor [[buffer(1)]],
+                      uint2 id [[thread_position_in_grid]]) {
+    float2 step=1.f/float2(a.get_width(),a.get_height());
+    float2 pos=(float2(id)*12.f+6.f)*step;
+    bool nearFrame=neighbor!=0;
+    float2 delta=0;
+    int levels=nearFrame?3:4;
+    for(int k=0;k<levels;k++){
+        float stride=nearFrame ? (k==0?3.f:(k==1?1.f:.4f)) : (k==0?7.f:(k==1?2.5f:(k==2?1.f:.4f)));
+        float2 pitch=step*max(1.65f,stride*1.28f);
+        int radius=k==0?2:1;
+        float2 base=delta;
+        float best=10.f;
+        for(int j=-radius;j<=radius;j++) for(int i=-radius;i<=radius;i++){
+            float2 candidate=base+float2(i,j)*stride;
+            float cost=patchCost(a,b,pos,pos+step*candidate,pitch,nearFrame);
+            // Favor continuity on ambiguous patterns and featureless regions.
+            cost+=dot(candidate,candidate)*(nearFrame?.0007f:.00009f);
+            if(cost<best){delta=candidate;best=cost;}
+        }
+    }
+    float2 q=pos+step*delta;
+    float fine=patchCost(a,b,pos,q,step*2.f,nearFrame);
+    float wide=patchCost(a,b,pos,q,step*5.f,nearFrame);
+    float alt=fine;
+    // Reject matches whose return search favors a different structure.
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+        if(i!=0||j!=0) alt=min(alt,patchCost(b,a,q,pos+float2(i,j)*step*2,step*2.f,nearFrame));
+    }
+    float reverse=1-smoothstep(.045f,.19f,fine-alt);
+    float conf=(1-smoothstep(.08f,.43f,fine))*reverse*(1-smoothstep(.14f,.54f,wide));
+    float border=all(q>step*3)&&all(q<1-step*3) ? 1.f:0.f;
+    if(!nearFrame){
+        float ax=gray(a,pos+step*float2(6,0))-gray(a,pos-step*float2(6,0));
+        float ay=gray(a,pos+step*float2(0,6))-gray(a,pos-step*float2(0,6));
+        float edge=smoothstep(.004f,.035f,abs(ax)+abs(ay));
+        conf*=.18f+.82f*edge;
+        if(b.sample(linearS,q).a<.99f)border=0;
+    }
+    conf*=border;
+    field.write(float4(delta,conf,1-wide),id);
+    vote[id.y*field.get_width()+id.x]=float2(conf,abs(gray(a,pos)-gray(b,pos)));
+}
+
+// Stabilize motion over neighboring texture without dragging vectors across
+// an object boundary. A flat clipped cell can borrow a displacement only
+// when several surrounding cells agree and its wider structure still matches.
+kernel void regularizeField(texture2d<float,access::read> src [[texture(0)]],
+                            texture2d<float,access::write> dst [[texture(1)]],
+                            uint2 id [[thread_position_in_grid]]) {
+    int2 last=int2(src.get_width()-1,src.get_height()-1);
+    float4 point=src.read(id);
+    float2 sum=0;
+    float weight=0,sq=0;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+        float4 v=src.read(uint2(clamp(int2(id)+int2(i,j),int2(0),last)));
+        float2 d=v.xy-point.xy;
+        float w=v.z*v.z/(1.f+point.z*dot(d,d)*.4f);
+        sum+=w*v.xy;weight+=w;sq+=w*dot(v.xy,v.xy);
+    }
+    float2 average=sum/max(weight,.001f);
+    float variance=max(0.f,sq/max(weight,.001f)-dot(average,average));
+    float consistency=(1-smoothstep(1.f,7.f,variance))*smoothstep(.8f,3.8f,weight);
+    point.xy=mix(point.xy,average,consistency*(1-.8f*point.z));
+    point.z=max(point.z,.42f*consistency*smoothstep(.32f,.8f,point.w));
+    dst.write(point,id);
+}
+
+// Compare the aligned recording with a family of degraded reference patches.
+// Solve for the least-squares mixture of sharp and low-pass detail after
+// normalizing local contrast. Keep evidence for bright and dark repairs apart.
+kernel void captureProbe(InputImage a [[texture(0)]],InputImage b [[texture(1)]],
+                         texture2d<float,access::read> field [[texture(2)]],
+                         device float4 *values [[buffer(0)]],uint2 id [[thread_position_in_grid]]) {
+    float4 flow=field.read(id);
+    uint idx=id.y*field.get_width()+id.x;
+    values[idx]=0;
+    if(flow.z<.18f)return;
+    float2 step=1.f/float2(a.get_width(),a.get_height());
+    float2 p=(float2(id)*12+6)*step;
+    if(p.x<.05f||p.x>.95f||p.y<.05f||p.y>.85f)return;
+    float3 sum=0;
+    float3 sq=0;
+    float xy=0, xz=0, yz=0, hi=0, lo=0;
+    for(int j=-3;j<=3;j++)for(int i=-3;i<=3;i++){
+        float2 u=p+step*float2(i,j)*1.7f, v=u+step*flow.xy;
+        float3 input=a.sample(linearS,u).rgb;
+        float x=Y(input), y=gray(b,v), z=Y(medium(b,v,step*1.8f));
+        float3 obs=float3(x,y,z);
+        sum+=obs;sq+=obs*obs;
+        xy+=x*y;xz+=x*z;yz+=y*z;
+        float limit=max(input.r,max(input.g,input.b));
+        float difference=smoothstep(.02f,.14f,abs(x-y));
+        hi+=smoothstep(.80f,.98f,limit)*(1-smoothstep(.87f,.995f,y))*difference;
+        lo+=(1-smoothstep(.06f,.22f,x))*smoothstep(.01f,.09f,y)*difference;
+    }
+    float3 var=max(sq-sum*sum/49.f,0.f);
+    xy-=sum.x*sum.y/49.f;xz-=sum.x*sum.z/49.f;yz-=sum.y*sum.z/49.f;
+    float residual=max(.0001f,var.y+var.z-2*yz);
+    float gain=clamp(sqrt((var.y+.0001f)/(var.x+.0001f)),.4f,3.f);
+    float fit=(var.y-yz-gain*(xy-xz))/(residual+.001f);
+    float texture=smoothstep(.001f,.022f,var.y);
+    float detail=texture*smoothstep(.00025f,.009f,residual);
+    float deficit=smoothstep(.05f,.50f,1.f-sqrt((var.x+.0001f)/(var.y+.0001f)));
+    float usable=texture*(.4f+.6f*deficit);
+    values[idx]=float4(saturate(fit),detail,hi*usable/49,lo*usable/49);
+}
+
+float4 localFlow(InputImage field,float2 pixel) {
+    return field.sample(linearS,pixel/(12.f*float2(field.get_width(),field.get_height())));
+}
+
+float3 temporalResidual(InputImage image,InputImage field,float2 p,float2 step,
+                         float3 center,float3 mean,float active) {
+    if(active<=0)return 0;
+    float4 f=localFlow(field,p/step);
+    float2 q=p+f.xy*step;
+    float3 value=image.sample(linearS,q).rgb;
+    float3 avg=medium(image,q,step*1.5f);
+    float3 d=value-center, bias=avg-mean;
+    float trust=f.z*active*(1-smoothstep(.024f,.11f,length(bias)));
+    trust*=1-smoothstep(.025f,.105f,abs(Y(d-bias)));
+    // Remove slow brightness differences and retain a measured fine residual.
+    return trust*clamp(d-.72f*bias,-.050f,.050f);
+}
+
+// Store only recovery signals, never replacement frames. Reproject prior
+// evidence over a verified single shot with a rapidly decaying confidence.
+kernel void recoverSignal(InputImage raw [[texture(0)]],InputImage ref [[texture(1)]],
+                          InputImage field [[texture(2)]],InputImage back [[texture(3)]],
+                          InputImage older [[texture(4)]],texture2d<float,access::write> signal [[texture(5)]],
+                          constant float4 &params [[buffer(0)]],constant float4 &levels [[buffer(1)]],uint2 id [[thread_position_in_grid]]) {
+    float2 step=1.f/float2(raw.get_width(),raw.get_height()), p=(float2(id)+.5f)*step;
+    float4 f=localFlow(field,p/step);
+    float2 q=p+f.xy*step;
+    float3 a=raw.sample(linearS,p).rgb;
+    float4 sample=ref.sample(linearS,q);
+    float3 b=sample.rgb;
+    float x=Y(a),y=Y(b);
+    float s1=x-Y(medium(raw,p,step*1.55f));
+    float r1=y-Y(medium(ref,q,step*1.55f));
+    float s2=x-Y(medium(raw,p,step*3.25f));
+    float r2=y-Y(medium(ref,q,step*3.25f));
+    float agree=1-smoothstep(.04f,.18f,abs(r2-s2));
+    float conf=f.z*params.x*sample.a;
+    float footprint=smoothstep(.0025f,.018f,abs(r1)+abs(r2));
+    float detail=clamp(1.1f*(r1-s1)+.48f*(r2-s2),-.10f,.10f);
+    float3 base=medium(raw,p,step*2.f);
+    float3 soft=mix(b,medium(ref,q,step*1.2f),.40f);
+    float3 local=mix(a,base,.48f);
+    float high=smoothstep(.78f,.98f,max(local.r,max(local.g,local.b)))*(1-smoothstep(.91f,.999f,y));
+    float low=(1-smoothstep(.055f,.23f,Y(local)))*smoothstep(.008f,.07f,y);
+    float protectedArea=1-smoothstep(.25f,.46f,abs(y-x));
+    float visible=.42f+.58f*smoothstep(.004f,.040f,abs(y-Y(medium(ref,q,step*4.f))));
+    float opacity=conf*visible*min(1.f,levels.y*high+levels.z*low);
+    float fine=conf*agree*footprint*detail*protectedArea*levels.x*(1-.45f*params.z);
+    float4 value=float4(soft*opacity+fine,opacity);
+    if(params.y>0){
+        float4 motion=localFlow(back,p/step);
+        float4 history=older.sample(linearS,p+motion.xy*step);
+        float weight=params.y*motion.z*(1-smoothstep(.025f,.085f,abs(Y(history.rgb-value.rgb))));
+        value=mix(value,history,weight);
+    }
+    signal.write(value,id);
+}
+
 // Filter in the camera sensor's coordinates before warping. Do not sharpen the feedback history.
 kernel void clean(texture2d<float,access::sample> src [[texture(0)]],
                   texture2d<float,access::sample> prev [[texture(1)]],
                   texture2d<float,access::write> dst [[texture(2)]],
                   texture2d_array<float,access::read> recent [[texture(3)]],
+                  InputImage past [[texture(4)]],InputImage future [[texture(5)]],
+                  InputImage pastMotion [[texture(6)]],InputImage futureMotion [[texture(7)]],
                   constant Controls &c [[buffer(0)]], constant float *rows [[buffer(1)]],
                   uint2 id [[thread_position_in_grid]]) {
     float2 stride=1.0f/float2(src.get_width(),src.get_height());
@@ -127,6 +336,12 @@ kernel void clean(texture2d<float,access::sample> src [[texture(0)]],
             result+=stable*c.balance.y*.48f*tint;
         }
     }
+    if(c.recovery.w>0 && c.availability.x+c.availability.y>0){
+        float3 mean=medium(src,uv,stride*1.5f);
+        float3 sum=temporalResidual(past,pastMotion,uv,stride,center,mean,c.availability.x)
+                  +temporalResidual(future,futureMotion,uv,stride,center,mean,c.availability.y);
+        result+=sum*c.recovery.w*.38f;
+    }
     dst.write(float4(result,1),id);
 }
 
@@ -154,6 +369,11 @@ float localDetail(texture2d<float,access::sample> features, float2 uv) {
     }
     return (value-0.82f*(surrounding/9-128.0f/255))*0.5f;
 }
+float responseAt(float4 v,float y) {
+    float g=mix(v.x,v.y,smoothstep(.040f,.117f,y));
+    g=mix(g,v.z,smoothstep(.12f,.25f,y));
+    return mix(g,v.w,smoothstep(.5f,.78f,y));
+}
 kernel void finishFrame(texture2d<float,access::sample> src [[texture(0)]],
                         texture2d<float,access::write> dst [[texture(1)]],
                         texture2d<float,access::sample> neural [[texture(2)]],
@@ -161,6 +381,7 @@ kernel void finishFrame(texture2d<float,access::sample> src [[texture(0)]],
                         texture2d<float,access::sample> history [[texture(4)]],
                         texture2d<float,access::sample> context [[texture(5)]],
                         texture2d<float,access::sample> lastContext [[texture(6)]],
+                        InputImage recoverySignal [[texture(7)]],
                         constant Controls &c [[buffer(0)]],uint2 id [[thread_position_in_grid]]) {
     float2 p=(float2(id)+0.5f)/float2(dst.get_width(),dst.get_height());
     float3 v=c.matrix*float3((p-0.5f)*c.motion.w+0.5f,1);
@@ -324,7 +545,37 @@ kernel void finishFrame(texture2d<float,access::sample> src [[texture(0)]],
         float3 residual=delta-dy;
         float3 a=abs(residual);
         float scale=min(1.0f,0.075f/max(0.001f,max(a.r,max(a.g,a.b))));
-        rgb=mix(rgb,saturate(rgb+clamp(dy,-0.36f,0.36f)+residual*scale),c.referenceMix.x);
+        float amount=c.referenceMix.y;
+        float lightMix=mix(1.f,responseAt(c.sharedLight,Y(rgb)),amount);
+        float chromaMix=mix(1.f,responseAt(c.sharedTint,Y(rgb)),amount);
+        rgb=mix(rgb,saturate(rgb+clamp(dy,-0.36f,0.36f)*lightMix+residual*scale*chromaMix),c.referenceMix.x);
+    }
+    if(c.availability.z>0){
+        float4 recovered=recoverySignal.sample(linearS,uv);
+        float3 difference=recovered.rgb-recovered.w*rgb;
+        float dy=Y(difference);
+        float limit=.046f+.30f*recovered.w;
+        rgb+=clamp(dy,-limit,limit)+clamp(difference-dy,-.055f,.055f)*.72f;
+    } else if(c.availability.w>0 && c.recovery.x>0){
+        // Approximate inverse of the measured low-pass process on unseen
+        // shots. Suppress tiny noisy responses and strong edge overshoot.
+        float residual=Y(src.sample(linearS,uv).rgb-medium(src,uv,step*1.8f));
+        float trust=smoothstep(.006f,.025f,abs(residual))*(1-smoothstep(.10f,.24f,abs(residual)));
+        float inverse=min(1.f,c.availability.w/max(.20f,1.f-c.availability.w));
+        float headroom=smoothstep(.01f,.075f,Y(rgb))*(1-smoothstep(.9f,.99f,Y(rgb)));
+        rgb+=clamp(residual*trust,-.045f,.045f)*inverse*c.recovery.x*1.55f*(1-c.cycle.z*.6f)*headroom;
+    }
+    if(c.referenceMix.y>0 && c.availability.z==0){
+        // A global curve cannot distinguish a dim subject from an elevated
+        // black level. Retain a few codes of real shadow variation, fading
+        // smoothly to zero for true black, letterboxing and normal midtones.
+        float original=Y(src.sample(linearS,uv).rgb);
+        float yNow=Y(rgb);
+        float fade=(1-smoothstep(.008f,.078f,yNow))*smoothstep(.009f,.063f,original);
+        float retained=min(.023f,original*.36f);
+        float amount=c.referenceMix.x*c.referenceMix.y;
+        float floorSignal=min(.018f,original*.84f);
+        rgb+=amount*max(fade*retained,max(0.f,floorSignal-yNow));
     }
     dst.write(float4(saturate(rgb),1),id);
 }
@@ -367,4 +618,59 @@ kernel void packVideo10(texture2d<float,access::read> src [[texture(0)]],
     }
     float2 codes=round(clamp(512.0f+224.0f*cbcr,64.0f,960.0f));
     planeUV.write(float4(codes*(64.0f/65535.0f),0,1),block);
+}
+
+// Measure the remaining low-frequency error AFTER the normal grade. A single
+// curve cannot separately correct a warm face and a cool background at the
+// same brightness. This grid transfers only robust patch means, never edges.
+kernel void measureLocalColor(InputImage base [[texture(0)]],InputImage guide [[texture(1)]],
+                              InputImage field [[texture(2)]],texture2d<float,access::write> grid [[texture(3)]],
+                              constant Controls &c [[buffer(0)]],uint2 id [[thread_position_in_grid]]) {
+    float2 step=1.f/float2(guide.get_width(),guide.get_height());
+    float2 size=float2(grid.get_width(),grid.get_height());
+    float3 sum=0;
+    float total=0,support=0,mean=0;
+    for(int j=-3;j<=3;j++) for(int i=-3;i<=3;i++){
+        float2 p=(float2(id)+.5f+float2(i,j)*.18f)/size;
+        float3 v=c.matrix*float3((p-.5f)*c.motion.w+.5f,1);
+        float2 sensor=v.xy/v.z+c.shift.xy;
+        float4 flow=localFlow(field,sensor/step);
+        float2 q=sensor+flow.xy*step;
+        float4 ref=guide.sample(linearS,q);
+        float3 actual=base.sample(linearS,p).rgb;
+        float3 delta=ref.rgb-actual;
+        float residual=abs(Y(delta));
+        float trust=ref.a*flow.z*(1-smoothstep(.19f,.40f,residual));
+        float weight=trust/(1+10*dot(delta,delta));
+        sum+=delta*weight;
+        mean+=Y(actual)*weight;
+        total+=weight;
+        support+=trust;
+    }
+    float strength=smoothstep(.035f,.56f,support/49.f)*c.availability.z;
+    float3 change=sum/max(.001f,total);
+    float dy=Y(change);
+    float3 chroma=change-dy;
+    float limit=max(.095f,max(abs(chroma.r),max(abs(chroma.g),abs(chroma.b))));
+    float3 adjustment=clamp(dy,-.185f,.185f)+chroma*(.095f/limit);
+    grid.write(float4(adjustment*strength,mean/max(.001f,total)),id);
+}
+
+// Edge-aware interpolation keeps the corrections soft inside a surface and
+// reduces cross-contamination at boundaries. Only use locally supported shifts.
+kernel void applyLocalColor(InputImage base [[texture(0)]],InputImage grid [[texture(1)]],
+                            texture2d<float,access::write> out [[texture(2)]],
+                            constant float &blend [[buffer(0)]],uint2 id [[thread_position_in_grid]]) {
+    float2 p=(float2(id)+.5f)/float2(out.get_width(),out.get_height());
+    float2 step=1.f/float2(grid.get_width(),grid.get_height());
+    float3 color=base.sample(linearS,p).rgb;
+    float y=Y(color),total=0;
+    float3 sum=0;
+    for(int j=-1;j<=1;j++)for(int i=-1;i<=1;i++){
+        float4 patch=grid.sample(linearS,p+float2(i,j)*step);
+        float weight=(i==0?2.f:1.f)*(j==0?2.f:1.f)/(1+56*(y-patch.a)*(y-patch.a));
+        sum+=patch.rgb*weight;total+=weight;
+    }
+    float reserve=smoothstep(.002f,.04f,y)*(1-smoothstep(.96f,1.f,y));
+    out.write(float4(saturate(color+blend*reserve*sum/max(1.f,total)),1),id);
 }

@@ -9,10 +9,10 @@
   &nbsp; · &nbsp; <a href="Source/README.md">User guide</a>
 </p>
 
-**ReelMend uses a clean view of the same scene to bring color back to a faded recording.** Give it a movie and a trailer, clip, or stills. It finds the matching frames, measures how the colors changed, and applies the correction to your recording. Everything runs locally on Apple silicon.
+**ReelMend uses a clean view of the same scene to bring color back to a faded recording.** Give it a movie and a trailer, clip, or stills. It finds matching sequences, estimates what the camera lost, and uses aligned regions to recover color, texture, highlights, and shadows. Everything runs locally on Apple silicon.
 
 > [!IMPORTANT]
-> **Apple silicon · macOS 26 or later.** Unzip the download and move ReelMend to Applications. The app includes FFmpeg and the AI model. This release is ad-hoc signed and has not been notarized by Apple. macOS may block it from opening. You can also [build it locally](#build-from-source).
+> **Apple silicon · macOS 26 or later.** Download [ReelMend 2.0](https://github.com/mc-hamster/ReelMend/releases/tag/v2.0), unzip `ReelMend.zip`, and move the app to Applications. The app includes FFmpeg and the AI model. This release is ad-hoc signed and has not been notarized by Apple. macOS may block it from opening. You can also [build it locally](#build-from-source).
 
 ## Why a reference helps
 
@@ -22,9 +22,23 @@ Imagine a night scene where the camera turned a navy coat and a charcoal wall in
 | --- | --- |
 | **Find the shot** | Compares shapes, edges, and brightness patterns even when the colors are wrong. The trailer can be in a different order or run at a different frame rate. |
 | **Measure the difference** | Aligns each pair and samples corresponding areas. It avoids clipped highlights, deep shadows, and strong edges. It checks the correction on areas it set aside. |
-| **Follow the scene** | Fades the correction as the picture changes. ReelMend only offers to extend a gentler correction to other shots if it also works on frames left out of the fit. |
+| **Follow the scene** | Fades the correction as the picture changes. ReelMend checks other shots it held back, then sets separate brightness and color strengths for shadows, midtones, and highlights. |
 
-**Your recording supplies every frame and the audio.** The reference supplies color measurements. If two surfaces were recorded as exactly the same value, the color correction alone cannot tell them apart. A trailer can also have a different creative grade from the finished movie.
+**Your recording supplies the timeline and audio.** ReelMend 2.0 also borrows image information from the reference where alignment is strong. A trailer can have a different edit or creative grade. Check the matches before exporting.
+
+## Reconstruction in 2.0
+
+Auto measures the recording and the verified reference pairs to set five independent strengths. A zero means the measurement did not justify a correction. The amount applied varies by frame and region. Auto measures local blur and tests color accuracy on separate groups of frames.
+
+| Control | What it uses |
+| --- | --- |
+| **Reference color** | Color differences in corresponding patches, with a local adjustment where the images align. |
+| **Reference detail** | Fine luminance texture from matched regions. A measured blur correction can also help other shots. |
+| **Highlight recovery** | Aligned image information where the recording approaches clipping. |
+| **Shadow recovery** | Variations in the reference that remain visible in dark areas. |
+| **Temporal recovery** | Motion-aligned frames immediately before and after the current picture. This works without a reference. |
+
+Local detail and exposure recovery require the same scene. A reference cannot establish the original appearance of an unseen scene or restore information missing from every input. Keep reference files accessible during preview and export.
 
 ## Restore your first movie
 
@@ -34,7 +48,7 @@ Imagine a night scene where the camera turned a navy coat and a charcoal wall in
 4. **Preview and export.** Watch a short preview, then save a new MP4. The default 10-bit HEVC export preserves finer gradations in SDR. H.264 and 8-bit HEVC are also available.
 
 > [!TIP]
-> In **Advanced editor**, toggle **Reference color** to see just the color transfer. **Color mix** starts at 75%. If a matched scene looks good but other scenes look too dark, turn off **Extend to other shots**.
+> In **Advanced editor**, toggle **Reconstruction** to compare reference processing, or set any individual slider to zero. **Auto levels** restores the five measured settings. If other scenes look too dark, turn off **Extend to other shots**.
 
 ## Fine-tune the picture
 
@@ -58,16 +72,14 @@ The model can invent texture. Use **AI split** to examine faces, small print, an
 
 ## Build from source
 
-Install Xcode on an Apple silicon Mac running macOS 26 or later.
+Install Xcode on an Apple silicon Mac running macOS 26 or later. Download the [2.0 source archive](https://github.com/mc-hamster/ReelMend/releases/download/v2.0/ReelMend-2.0-source.zip) and run these commands from the extracted ReelMend folder.
 
 ```sh
-git clone https://github.com/mc-hamster/ReelMend.git
-cd ReelMend
 bash Source/build.sh
-open "build/ReelMend 1.9.2.app"
+open "build/ReelMend 2.0.app"
 ```
 
-After cloning, the standard build works offline. It also creates `build/ReelMend.zip`. The app uses Metal, Core ML, AVFoundation, and VideoToolbox. The bundled FFmpeg helper handles additional local formats.
+The standard build works offline. It also creates `build/ReelMend.zip`. The app uses Metal, Core ML, AVFoundation, and VideoToolbox. The bundled FFmpeg helper handles additional local formats.
 
 [How matching works](Source/README.md#how-matching-works) · [Build and release guide](Source/DISTRIBUTION.md) · [Third-party notices](Source/THIRD-PARTY.txt)
 

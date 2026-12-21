@@ -282,6 +282,7 @@ private struct PictureStats {
 struct AutoResult: Sendable {
     let tune: Tuning
     let aiDetail: Double
+    let temporalRecovery: Double
     let aiReason: String
     let toneReason: String
     let blackReason: String
@@ -296,6 +297,7 @@ struct AutoResult: Sendable {
         s.tune = tune
         s.aiDetail = aiDetail
         s.frame = frame
+        s.reconstruction = s.reference?.profile.levels(temporal:temporalRecovery) ?? .init(temporal:temporalRecovery)
         return s
     }
     var summary: String {
@@ -540,7 +542,13 @@ enum AutoAnalyzer {
         if let wave {
             metrics.insert(String(format:"Moving bands near %.1f Hz · %d-frame correction",wave.frequency,wave.period),at:0)
         }
-        return AutoResult(tune:t,aiDetail:aiDetail,aiReason:aiReason,toneReason:toneReason,blackReason:blackReason,frame:frame,sections:samples.count,count:samples.reduce(0){ $0+$1.frames },
+        // Repeated, trackable frames make fusion safer. Strong jitter and
+        // cuts lower the vote even when the picture is noisy or soft.
+        let stability=percentile(samples.map { Double($0.pairs)/Double(max(1,$0.frames-1)) })
+        let need=min(1,max(0,(noise-1.2)/7)+max(0,soft-0.28)*0.8+t.bands/240+t.flicker/300+t.smoothColor/380)
+        let temporal = stability<0.4 || need<0.08 ? 0 : (min(82,82*sqrt(need)*stability/(1+jitter*0.5))).rounded()
+        if temporal>0 {changes.append("Temporal recovery")}
+        return AutoResult(tune:t,aiDetail:aiDetail,temporalRecovery:temporal,aiReason:aiReason,toneReason:toneReason,blackReason:blackReason,frame:frame,sections:samples.count,count:samples.reduce(0){ $0+$1.frames },
                           framing:framing,changes:changes,metrics:metrics)
     }
 }

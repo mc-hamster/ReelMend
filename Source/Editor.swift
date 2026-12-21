@@ -198,9 +198,10 @@ struct Adjustment: View {
     @Binding var value: Double
     var range: ClosedRange<Double> = 0...100
     var step = 1.0
+    var labelWidth = 96.0
     var body: some View {
         HStack(spacing:10) {
-            Text(name).lineLimit(1).minimumScaleFactor(0.92).frame(width:96,alignment:.leading)
+            Text(name).lineLimit(1).minimumScaleFactor(0.92).frame(width:labelWidth,alignment:.leading)
             Slider(value:$value,in:range,step:step).controlSize(.small).accessibilityLabel(name)
             Text(value,format:.number.precision(.fractionLength(step<1 ? 2:0))).monospacedDigit()
                 .foregroundStyle(value==0 ? Color.studioText:.aqua).frame(width:38,alignment:.trailing)
@@ -395,18 +396,30 @@ struct AutoControls: View {
 struct AnalysisDetails: View {
     @Environment(\.dismiss) private var dismiss
     let result: AutoResult
+    let look:ReferenceLook?
     var body: some View {
-        VStack(alignment:.leading,spacing:15) {
+        VStack(alignment:.leading,spacing:12) {
             HStack {
                 Label("Auto analysis",systemImage:"wand.and.stars").font(.title2.bold())
                 Spacer()
                 Button("Done") { dismiss() }.keyboardShortcut(.defaultAction)
             }
+            ScrollView {
+            VStack(alignment:.leading,spacing:12) {
             Text("\(result.count) frames across \(result.sections) sampled \(result.sections == 1 ? "section" : "sections")")
                 .foregroundStyle(Color.studioText)
             Divider()
             Text(result.summary).font(.headline).foregroundStyle(Color.aqua)
             Text(result.framing)
+            if let look {
+                let levels=look.profile.levels(temporal:result.temporalRecovery)
+                Text("Reconstruction · Auto").fontWeight(.semibold)
+                Text(levels.summary).foregroundStyle(Color.aqua).fixedSize(horizontal:false,vertical:true)
+                Text(String(format:"%d matches cover up to %.1f seconds. Local alignment, blur and usable bright and dark patches set the strengths. Only verified areas receive reference texture.",look.anchors.count,look.eligibleSeconds))
+                    .foregroundStyle(Color.studioText).fixedSize(horizontal:false,vertical:true)
+            }
+            Text("Temporal recovery \(Int(result.temporalRecovery)) · Based on noise, softness and motion across adjacent frames.")
+                .foregroundStyle(Color.studioText).fixedSize(horizontal:false,vertical:true)
             if result.tune.sceneDepth>0 || result.tune.smoothColor>0 {
                 Text("Scene depth \(Int(result.tune.sceneDepth))   ·   Smooth color \(Int(result.tune.smoothColor))")
                     .fontWeight(.medium).foregroundStyle(Color.aqua)
@@ -425,7 +438,9 @@ struct AnalysisDetails: View {
             Divider()
             Text("Scene depth adapts during playback. Compare with Preview before exporting.")
                 .foregroundStyle(Color.studioText).fixedSize(horizontal:false,vertical:true)
-        }.padding(19).frame(width:545).preferredColorScheme(.dark)
+            }.frame(maxWidth:.infinity,alignment:.leading)
+            }
+        }.padding(19).frame(width:555,height:575).preferredColorScheme(.dark)
     }
 }
 
@@ -454,13 +469,39 @@ struct TimeEntry: View {
     }
 }
 
+struct TemporalControl: View {
+    @Bindable var studio:Studio
+    var body:some View {
+        Adjustment(name:"Temporal recovery",value:$studio.settings.reconstruction.temporal,labelWidth:122)
+            .help("Fuse aligned neighboring frames from the recording. Works independently of the reference switch. Reduce if movement leaves trails.")
+    }
+}
+
+struct CoverageLabel: View {
+    let studio:Studio
+    var body:some View {
+        if let image=studio.stills, !studio.drawing && !studio.seeking {
+            let matched=image.recoverySupport.x>0
+            let calibrated = !matched && studio.settings.extendReference && studio.settings.reconstruction.detail>0 && (studio.settings.reference?.sharedBlur ?? 0)>0
+            let region=matched ? "Aligned reference" : (calibrated ? "Shared blur correction":"No detail transfer")
+            let neighbors=(image.recoverySupport.y>0 ? 1:0)+(image.recoverySupport.z>0 ? 1:0)
+            VStack(alignment:.leading,spacing:4) {
+                Label(region,systemImage:matched ? "scope":"circle.dashed")
+                    .foregroundStyle(matched ? Color.aqua:Color.studioText)
+                Text("Color up to \(image.referenceMix)% · \(neighbors) adjacent frames")
+                    .foregroundStyle(Color.studioText).monospacedDigit()
+            }.font(.caption)
+        }
+    }
+}
+
 struct ReferenceControls: View {
     @Bindable var studio:Studio
     var body:some View {
         if let report=studio.matched {
             VStack(alignment:.leading,spacing:8) {
                 HStack {
-                    Toggle("Reference color",isOn:$studio.settings.useReference)
+                    Toggle("Reconstruction",isOn:$studio.settings.useReference)
                         .toggleStyle(.switch).controlSize(.small).disabled(!studio.referenceReady)
                     Spacer()
                     Button("Review \(studio.referenceCount)") {studio.showMatches=true}
@@ -468,21 +509,39 @@ struct ReferenceControls: View {
                 Text(report.names.joined(separator:", ")).lineLimit(1).truncationMode(.middle)
                     .foregroundStyle(Color.studioText).font(.callout)
                 if studio.referenceReady {
-                    Adjustment(name:"Color mix",value:$studio.settings.referenceStrength)
-                        .disabled(!studio.settings.useReference)
-                    if studio.settings.useReference, let stills=studio.stills, !studio.drawing && !studio.seeking {
-                        Text("Restored frame · \(stills.referenceMix)% reference mix")
-                            .font(.caption).foregroundStyle(Color.studioText).monospacedDigit()
+                    VStack(spacing:4) {
+                        Adjustment(name:"Reference color",value:$studio.settings.reconstruction.color,labelWidth:122)
+                            .help("Blend the measured color and contrast correction.")
+                        Adjustment(name:"Reference detail",value:$studio.settings.reconstruction.detail,labelWidth:122)
+                            .help("Transfer fine luminance texture from corresponding regions. Reduce if edges look doubled.")
+                        Adjustment(name:"Highlight recovery",value:$studio.settings.reconstruction.highlights,labelWidth:122)
+                            .help("Use aligned detail in bright regions when a channel approaches clipping.")
+                        Adjustment(name:"Shadow recovery",value:$studio.settings.reconstruction.shadows,labelWidth:122)
+                            .help("Recover dark surface variations supported by the same region of a reference.")
+                    }.disabled(!studio.settings.useReference)
+                    TemporalControl(studio:studio)
+                    if studio.settings.useReference {
+                        CoverageLabel(studio:studio)
                     }
                     if studio.settings.reference?.common != nil {
                         Toggle("Extend to other shots",isOn:$studio.settings.extendReference)
                             .disabled(!studio.settings.useReference)
-                            .help("A shared color fit improved held-out matches. Apply it more gently across the movie.")
+                            .help("Allow the verified shared color curve and any measured blur correction outside matches. Texture and exposure transfer remain local.")
                     } else {
                         Text("Matched shots only").foregroundStyle(Color.studioText).font(.caption)
                     }
-                } else { Text("Select a pair in Review to restore color matching.").font(.caption) }
+                } else {
+                    Text("Select a pair in Review to restore matching.").font(.caption)
+                    TemporalControl(studio:studio)
+                }
                 HStack {
+                    if let reference=studio.settings.reference, let analysis=studio.analysis {
+                        Button("Auto levels") {
+                            studio.settings.reconstruction=reference.profile.levels(temporal:analysis.temporalRecovery)
+                            studio.settings.useReference=true
+                        }.help("Restore the five measured reconstruction strengths.")
+                        Spacer()
+                    }
                     Button("Replace…") {studio.referencePanel()}
                     Spacer()
                     Button("Remove") {studio.removeReference()}
@@ -499,6 +558,7 @@ struct ReferenceControls: View {
                     Text("Auto match").font(.caption).foregroundStyle(Color.studioText)
                 }.padding(9).background(.white.opacity(0.07),in:.rect(cornerRadius:7))
             }.buttonStyle(.plain).help("Match a local trailer, clip or stills by picture content (⇧⌘R)")
+            TemporalControl(studio:studio)
         }
     }
 }
@@ -535,6 +595,8 @@ struct MatchReview:View {
                                 Text(pair.name).font(.caption).lineLimit(2).truncationMode(.middle)
                                 Text(String(format:"Similarity %.2f",pair.similarity))
                                     .monospacedDigit().foregroundStyle(Color.studioText).help("Visual similarity score, not a probability.")
+                                Text(String(format:"%.1f s matched",pair.anchor.track.end-pair.anchor.track.start))
+                                    .font(.caption).foregroundStyle(Color.studioText)
                                 Button("View match",systemImage:"play.rectangle") {
                                     studio.showMatches=false
                                     studio.mode = .result
@@ -547,7 +609,7 @@ struct MatchReview:View {
                     }
                 }
             }
-            Text("Check the scene and pose. Uncheck incorrect pairs to recalculate the colors. View match opens the graded frame in the editor.")
+            Text("Check the scene and pose. Remove incorrect pairs to refit reconstruction. View match jumps to the restored frame.")
                 .foregroundStyle(Color.studioText).fixedSize(horizontal:false,vertical:true)
         }.padding(22).frame(width:745,height:570).preferredColorScheme(.dark)
     }
