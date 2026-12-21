@@ -1,6 +1,15 @@
 <h1 align="center">
-  <img src="docs/reelmend.svg" width="100%" alt="ReelMend — Offline video restoration for Mac">
+  <a href="https://mc-hamster.github.io/ReelMend/">
+    <img src="docs/reelmend.svg" width="100%" alt="ReelMend — Offline video restoration for Mac. Open the interactive gallery.">
+  </a>
 </h1>
+
+<h2 align="center"><a href="https://mc-hamster.github.io/ReelMend/">▶ Explore the interactive gallery</a></h2>
+
+<p align="center">
+  Compare <strong>A · Degraded input</strong>, <strong>B · ReelMend 2.0</strong> and <strong>C · Trailer or teaser reference</strong>.<br>
+  Play nine scenes from three open films, step through frames, or drag the divider to see what changed.
+</p>
 
 <p align="center">
   <strong><a href="https://github.com/mc-hamster/ReelMend/releases/latest/download/ReelMend.zip">Download for Mac</a></strong>
