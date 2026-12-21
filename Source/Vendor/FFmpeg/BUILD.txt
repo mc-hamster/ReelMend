@@ -1,0 +1,44 @@
+ReelMend | Built-in video import
+
+This directory accompanies the independent executable at Contents/Helpers/ffmpeg.
+ReelMend invokes that command with a local filename. No FFmpeg libraries are
+linked into the Swift app. Users do not need to install developer tools,
+Homebrew, Python, FFmpeg or any separate model.
+
+FFmpeg 8.1.4, Copyright (c) the FFmpeg developers
+GNU Lesser General Public License, version 2.1 or later.
+https://ffmpeg.org/releases/ffmpeg-8.1.4.tar.xz
+Release signature and checksum included. See COPYING.LGPLv2.1 and
+FFmpeg-LICENSE.md. This software is based in part on the work of the
+Independent JPEG Group. The upstream FFmpeg sources have not been modified.
+
+dav1d 1.5.5, Copyright (c) VideoLAN and dav1d authors
+BSD 2-Clause license. See dav1d-COPYING.txt.
+https://download.videolan.org/pub/videolan/dav1d/1.5.5/dav1d-1.5.5.tar.xz
+The upstream dav1d sources have not been modified.
+
+The exact source archives, signatures and complete configure and build
+recipe are included here. SHA256SUMS covers both source archives. KEEP
+THIS FOLDER with the helper. Open it from ReelMend's Help menu.
+
+Rebuild the converter on an Apple silicon Mac with Xcode, Meson, Ninja and
+pkg-config available. The shipped build used Xcode 27.2, Meson 1.12.1 and
+Ninja 1.13.2. The build uses only these local archives and the macOS SDK.
+Copy the folder out of the signed app before changing anything.
+
+  cd path/to/FFmpeg
+  shasum -a 256 -c SHA256SUMS
+  bash build-helper.sh "$PWD/ffmpeg"
+  ./ffmpeg -buildconf
+  ./ffmpeg -L
+  otool -L ./ffmpeg
+
+The recipe checks hashes before extracting the sources. If intentionally
+using modified sources, update the relevant hash for your own build. GPL,
+nonfree, networking and automatic external library discovery are disabled.
+The CLI links FFmpeg's own static libraries plus static dav1d. Only macOS
+system dependencies are dynamic. All helper source is provided to allow
+modification, recompilation and relinking. The executable can be run
+separately. To use a replacement, rebuild and sign the app with your new
+helper using the ReelMend source project's build instructions. Changing
+files inside an existing signed bundle invalidates its signature.

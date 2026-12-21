@@ -1,0 +1,57 @@
+# Keep local work, new media and build products out by default.
+# Review a new path before adding it to the public set.
+*
+!/.gitignore
+!/.gitattributes
+!/LICENSE
+!/README.md
+!/docs/
+!/docs/reelmend.svg
+!/Source/
+!/Source/*.swift
+!/Source/Restore.metal
+!/Source/Info.plist
+!/Source/Credits.rtf
+!/Source/ReelMend.icns
+!/Source/README.md
+!/Source/DISTRIBUTION.md
+!/Source/THIRD-PARTY.txt
+!/Source/assets.sh
+!/Source/build.sh
+!/Source/check-helper.sh
+!/Source/convert_model.py
+
+# Only the runtime model, independent converter and their corresponding sources.
+!/Source/Models/
+!/Source/Models/RealESRGAN-LICENSE.txt
+!/Source/Models/Detail.mlpackage/
+!/Source/Models/Detail.mlpackage/Manifest.json
+!/Source/Models/Detail.mlpackage/Data/
+!/Source/Models/Detail.mlpackage/Data/com.apple.CoreML/
+!/Source/Models/Detail.mlpackage/Data/com.apple.CoreML/model.mlmodel
+!/Source/Models/Detail.mlpackage/Data/com.apple.CoreML/weights/
+!/Source/Models/Detail.mlpackage/Data/com.apple.CoreML/weights/weight.bin
+!/Source/Vendor/
+!/Source/Vendor/FFmpeg/
+!/Source/Vendor/FFmpeg/BUILD.txt
+!/Source/Vendor/FFmpeg/COPYING.LGPLv2.1
+!/Source/Vendor/FFmpeg/FFmpeg-LICENSE.md
+!/Source/Vendor/FFmpeg/SHA256SUMS
+!/Source/Vendor/FFmpeg/build-helper.sh
+!/Source/Vendor/FFmpeg/dav1d-COPYING.txt
+!/Source/Vendor/FFmpeg/dav1d-1.5.5.tar.xz
+!/Source/Vendor/FFmpeg/dav1d-1.5.5.tar.xz.asc
+!/Source/Vendor/FFmpeg/ffmpeg-8.1.4.tar.xz
+!/Source/Vendor/FFmpeg/ffmpeg-8.1.4.tar.xz.asc
+!/Source/Vendor/Prebuilt/
+!/Source/Vendor/Prebuilt/ffmpeg
+!/Source/Vendor/Prebuilt/SHA256SUMS
+
+# Local-only files that may have the same extension as production code.
+*[Tt][Ee][Ss][Tt]*
+*[Ff]ixture*
+*[Ss]pec.swift
+*[Dd]emo*.swift
+*[Bb]enchmark*.swift
+*[Ss]cratch*.swift
+*[Ee]xperiment*.swift

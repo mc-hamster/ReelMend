@@ -1,0 +1,7 @@
+* text=auto eol=lf
+*.icns binary
+*.bin binary
+*.mlmodel binary
+*.tar.xz binary
+*.asc -text
+/Source/Vendor/Prebuilt/ffmpeg binary

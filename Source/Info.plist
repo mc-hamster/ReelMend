@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE plist PUBLIC "-//Apple//DTD PLIST 1.0//EN" "http://www.apple.com/DTDs/PropertyList-1.0.dtd">
+<plist version="1.0"><dict>
+<key>CFBundleExecutable</key><string>ReelMend</string>
+<key>CFBundleIdentifier</key><string>local.reelmend.studio.v192</string>
+<key>CFBundleDisplayName</key><string>ReelMend 1.9.2</string>
+<key>CFBundleName</key><string>ReelMend 1.9.2</string>
+<key>CFBundleShortVersionString</key><string>1.9.2</string>
+<key>CFBundleVersion</key><string>12</string>
+<key>CFBundleIconFile</key><string>ReelMend.icns</string>
+<key>CFBundlePackageType</key><string>APPL</string>
+<key>NSHumanReadableCopyright</key><string>Copyright © 2026 ReelMend contributors. GPL-3.0-only.</string>
+<key>NSHighResolutionCapable</key><true/>
+<key>LSApplicationCategoryType</key><string>public.app-category.video</string>
+<key>LSMinimumSystemVersion</key><string>26.0</string>
+<key>CFBundleDocumentTypes</key><array><dict>
+<key>CFBundleTypeName</key><string>Video</string>
+<key>CFBundleTypeRole</key><string>Viewer</string>
+<key>LSHandlerRank</key><string>Alternate</string>
+<key>LSItemContentTypes</key><array><string>public.movie</string><string>public.video</string><string>org.matroska.mkv</string></array>
+</dict></array>
+</dict></plist>

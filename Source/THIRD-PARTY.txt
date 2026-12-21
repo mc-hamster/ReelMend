@@ -1,0 +1,38 @@
+Real-ESRGAN General x4v3
+Copyright (c) 2021, Xintao Wang. All rights reserved.
+
+ReelMend includes an adapted Core ML model from Real-ESRGAN. The original
+model and its architecture are from https://github.com/xinntao/Real-ESRGAN
+Model list https://github.com/xinntao/Real-ESRGAN/blob/master/docs/model_zoo.md
+License https://github.com/xinntao/Real-ESRGAN/blob/master/LICENSE
+Model license reference https://huggingface.co/qualcomm/Real-ESRGAN-General-x4v3/blob/main/LICENSE
+Original weights https://github.com/xinntao/Real-ESRGAN/releases/download/v0.2.5.0/realesr-general-x4v3.pth
+Original SHA-256 8dc7edb9ac80ccdc30c3a5dca6616509367f05fbc184ad95b731f05bece96292
+
+The compact convolutional trunk is retained. The final convolution was
+projected onto four luma residuals at half the original model's output
+resolution. The residual is encoded as an 8-bit plane. The pipeline uses
+FP16 Core ML inference with overlapping tiles. The application controls
+the blend separately from spatial scaling. This is a modification by
+ReelMend. No endorsement by the upstream developer is implied.
+
+The original BSD 3-Clause license, conditions and disclaimer are included in
+RealESRGAN-LICENSE.txt (Models/RealESRGAN-LICENSE.txt in the source tree).
+Keep them with source and binary distributions including the model.
+
+Bundled video import
+
+This app uses a separate FFmpeg 8.1.4 executable under the GNU Lesser
+General Public License, version 2.1 or later, with dav1d 1.5.5 under the
+BSD 2-Clause license. This software is based in part on the work of the
+Independent JPEG Group. FFmpeg and dav1d sources have not been modified.
+
+See Help → Show FFmpeg Source and Licenses in the app, or the FFmpeg
+folder in Contents/Resources. It includes both complete source archives,
+signatures, licenses, checksums, attribution and exact build instructions.
+These are also in Vendor/FFmpeg in the source project.
+
+ReelMend's own software is licensed under GNU GPL version 3 only
+(GPL-3.0-only). These third-party components retain their respective
+licenses. Python, PyTorch and coremltools are optional model conversion
+tools and are not included in the app.
