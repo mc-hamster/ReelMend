@@ -1,0 +1,451 @@
+{
+  "purpose": "ReelMend 2.0 comparison of degraded film excerpts with corresponding released trailer and teaser shots",
+  "mediaLicense": "CC-BY-3.0",
+  "mediaLicenseURL": "https://creativecommons.org/licenses/by/3.0/",
+  "codeLicense": "GPL-3.0-only",
+  "code": "https://github.com/mc-hamster/ReelMend/tree/v2.0",
+  "commit": "a95e29a79ab2ddf1768f3cbeb94893228ba007fe",
+  "method": "Short silent excerpts re-encoded to 24 fps as a reel per film. A uses the specified FFmpeg degradation filter (including a resize to approximately 62% and back) followed by H.264, CRF 30. B uses released ReelMend 2.0 default Auto, matched against the separate trailer or teaser, exported as HEVC Main 10. Tears of Steel used short export windows with one second of lead-in from the same input reel. Video layers are vertically stacked at 24 fps, H.264 CRF 15, with no audio. The player separates them without altering colors. Posters and thumbnails are still excerpts. No endorsement is implied.",
+  "timeFields": "source and ref are excerpt start times in seconds. rfps is source reference frame rate. run is the degraded input reel start in seconds. frame is the opening 0-based frame within the loop. autoAnchor is [input reel moment, reference moment, similarity].",
+  "autoLevels": "Reference color, Reference detail, Highlight recovery, Shadow recovery, Temporal recovery.",
+  "films": {
+    "b": {
+      "slug": "big-buck-bunny",
+      "name": "Big Buck Bunny",
+      "year": 2008,
+      "credit": "(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org",
+      "team": "Peach Open Movie Team",
+      "license": "https://peach.blender.org/about/",
+      "download": "https://peach.blender.org/download/",
+      "trailer": "https://peach.blender.org/trailer-page/",
+      "kind": "Official trailer",
+      "native": "640 × 359",
+      "screen": [
+        960,
+        540
+      ],
+      "sourceFile": {
+        "url": "https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_640x360.m4v.zip",
+        "sha256": "7118242b6728d40c871479c5b3c0f0fb27d748089df15d7f1b469f297c74a2d6",
+        "member": "BigBuckBunny_640x360.m4v",
+        "uncompressedSHA256": "738e2f999860553d056dd79c952f58f63cbb73892a57c72342ce9e5330d9d2d7"
+      },
+      "refFile": {
+        "url": "https://download.blender.org/peach/trailer/trailer_1080p.mov",
+        "sha256": "67a3abdfd142e6c32a1994960077a5669b59a5745adceac41de8de540736dc9f"
+      },
+      "settings": {
+        "levels": [
+          79,
+          77,
+          0,
+          0,
+          59
+        ],
+        "ai": 0,
+        "tone": 0,
+        "shared": false,
+        "pairs": 7,
+        "flicker": 56
+      },
+      "director": "Sacha Goedegebure",
+      "description": "The 640-pixel-wide film release is compared with the 1080p trailer. The film was normalized to 640 × 360 for processing. Both film views are displayed at 960 × 540. The 25 fps trailer plays at 24 fps for frame alignment.",
+      "termsRetrievedUTC": "2026-12-21",
+      "termsSnapshotSHA256": "bd9eb73ddec647bbb486c47316163042a9655a8483358c093121341d0dc080cf",
+      "otherSources": [
+        "https://studio.blender.org/projects/big-buck-bunny/pages/credits/"
+      ],
+      "adaptationDescription": "The Peach project’s license page expressly covers reuse of parts of the movie and specifies a short credit. The original film and trailer are published through the project’s download pages.",
+      "inputDegradationFilter": "gblur=sigma=1.75:steps=2,scale=396:224:flags=area,scale=640:360:flags=bilinear,setsar=1,vignette=angle=PI/6.5,eq=contrast=0.642:brightness='0.000+0.017*sin(n*2.61)':saturation=0.46:eval=frame,colorbalance=rs=-0.043:gs=-0.015:bs=0.090:rm=-0.044:gm=-0.005:bm=0.072,format=yuv420p,noise=alls=19:allf=t+u:all_seed=1847"
+    },
+    "s": {
+      "slug": "sintel",
+      "name": "Sintel",
+      "year": 2010,
+      "credit": "© copyright Blender Foundation | durian.blender.org",
+      "team": "Durian Open Movie Team",
+      "license": "https://durian.blender.org/sharing/",
+      "download": "https://durian.blender.org/download/",
+      "trailer": "https://durian.blender.org/download/",
+      "kind": "Official trailer",
+      "native": "1280 × 544",
+      "screen": [
+        1280,
+        544
+      ],
+      "sourceFile": {
+        "url": "https://download.blender.org/demo/movies/Sintel.2010.720p.mkv.zip",
+        "sha256": "4f013b146ec6480813b1a515bfb96a2ae3e350644e4338373b8365a06a024b84",
+        "member": "Sintel.2010.720p.mkv",
+        "uncompressedSHA256": "60cff51761641626e82eeb4e1c248c471375b2536bb1089f49825b7fb58d8723"
+      },
+      "refFile": {
+        "url": "https://download.blender.org/durian/trailer/sintel_trailer-1080p.mp4",
+        "sha256": "34bbd52a4b89fdf63c8ace50b268da26653a59508288100cd3c23de276db7931"
+      },
+      "settings": {
+        "levels": [
+          86,
+          61,
+          0,
+          0,
+          49
+        ],
+        "ai": 26,
+        "tone": 0,
+        "shared": false,
+        "pairs": 6,
+        "flicker": 58
+      },
+      "director": "Colin Levy",
+      "description": "The 720p film release is paired with the 1080p trailer. We cropped the black letterbox bars from the reference for this display. The film and trailer have slightly different lighting and framing.",
+      "termsRetrievedUTC": "2026-12-21",
+      "termsSnapshotSHA256": "67f30f30c55022c6f7de66beb997f04117b24f7aca928a912286a53edaa4b627",
+      "otherSources": [
+        "https://durian.blender.org/about/"
+      ],
+      "adaptationDescription": "The Durian project explicitly covers its published project data and gives a short attribution for uses other than distributing or screening the movie itself. The project’s download page lists the trailer and finished film.",
+      "inputDegradationFilter": "gblur=sigma=2.32:steps=2,scale=794:338:flags=area,scale=1280:544:flags=bilinear,setsar=1,vignette=angle=PI/6.5,eq=contrast=0.56:brightness='0.002+0.017*sin(n*2.61)':saturation=0.46:eval=frame,colorbalance=rs=-0.043:gs=-0.015:bs=0.090:rm=-0.044:gm=-0.005:bm=0.072,format=yuv420p,noise=alls=19:allf=t+u:all_seed=1847"
+    },
+    "t": {
+      "slug": "tears-of-steel",
+      "name": "Tears of Steel",
+      "year": 2012,
+      "credit": "(CC) Blender Foundation | mango.blender.org",
+      "team": "Mango Open Movie Project",
+      "license": "https://mango.blender.org/sharing/",
+      "download": "https://mango.blender.org/download/",
+      "trailer": "https://mango.blender.org/production/tears-of-steel-teaser/",
+      "kind": "Official teaser",
+      "native": "1280 × 534",
+      "screen": [
+        1280,
+        534
+      ],
+      "sourceFile": {
+        "url": "https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov",
+        "sha256": "efa9062d9cdb7a338e40ad530dfdf234806743f29ae6a1a136b97ece4e588e8f"
+      },
+      "refFile": {
+        "url": "https://download.blender.org/demo/movies/tears-of-steel_teaser.mp4.zip",
+        "sha256": "f394ebe25189045de4ffccaaa0edee280dfd4993e4b118629474adb0548a7984",
+        "member": "tears-of-steel_teaser.mp4",
+        "uncompressedSHA256": "25feaa713ecfc415528a8410466f531c75d4e75c6f5c76c81d624c825581e53b"
+      },
+      "settings": {
+        "levels": [
+          64,
+          80,
+          0,
+          18,
+          61
+        ],
+        "ai": 18,
+        "tone": 0,
+        "shared": false,
+        "pairs": 11,
+        "flicker": 70
+      },
+      "director": "Ian Hubert",
+      "description": "The 720p distribution of the film is paired with the separately released teaser. Only effects and environment shots are included. The teaser has some different visual effects.",
+      "termsRetrievedUTC": "2026-12-21",
+      "termsSnapshotSHA256": "c3defc0521e16af0a3afb6a96d084517620adf6434038e6a3a2ba1cf50f86947",
+      "otherSources": [
+        "https://mango.blender.org/about/",
+        "https://download.blender.org/demo/movies/ToS/copyright.txt"
+      ],
+      "adaptationDescription": "The Mango project’s sharing page covers project results and materials published on its site, including commercial reuse with credit. Its film page separately addresses showing the film with the credits. This gallery uses only short adapted effects excerpts and the separately released teaser. No soundtrack is used.",
+      "inputDegradationFilter": "gblur=sigma=2.18:steps=2,scale=794:332:flags=area,scale=1280:534:flags=bilinear,setsar=1,vignette=angle=PI/6.5,eq=contrast=0.61:brightness='-0.039+0.017*sin(n*2.61)':saturation=0.46:eval=frame,colorbalance=rs=-0.043:gs=-0.015:bs=0.090:rm=-0.044:gm=-0.005:bm=0.072,format=yuv420p,noise=alls=19:allf=t+u:all_seed=1847"
+    }
+  },
+  "scenes": [
+    {
+      "name": "Clock tower",
+      "id": "t0",
+      "note": "Check the warm stonework, the mechanical edges and the gradient in the clouds.",
+      "film": "t",
+      "frame": 18,
+      "count": 35,
+      "source": 438.9166666666667,
+      "ref": 19.25,
+      "rfps": 24,
+      "autoAnchor": [
+        32.875,
+        19.208333333333332,
+        0.9355819
+      ],
+      "run": 32.916666666666664,
+      "localAtFocus": true,
+      "assets": [
+        {
+          "path": "assets/t0-comparison.mp4",
+          "sha256": "e6167b3071f48cadf4af9e8df03c0e34e5471c4100ceea856e4c9a0615b5ff51"
+        },
+        {
+          "path": "assets/t0-comparison.webp",
+          "sha256": "4ee62ef63053018f2a07bcf45765e69edfc164da411354a129752ff926113af9"
+        },
+        {
+          "path": "assets/t0-thumb.jpg",
+          "sha256": "b261c6f7fcc1136aa28f03504ccc5c8ca2f96e877a934c5230ebebab89575c67"
+        }
+      ]
+    },
+    {
+      "name": "Inside the tower",
+      "id": "t1",
+      "note": "Look into the shadows behind the cables. The background stays visible through the opening.",
+      "film": "t",
+      "frame": 12,
+      "count": 21,
+      "source": 75.75,
+      "ref": 5.583333333333333,
+      "rfps": 24,
+      "autoAnchor": [
+        8.583333333333334,
+        6.416666666666667,
+        0.91421247
+      ],
+      "run": 7.75,
+      "localAtFocus": true,
+      "assets": [
+        {
+          "path": "assets/t1-comparison.mp4",
+          "sha256": "fa1969d032b01e135a41e24b51f110099e6ac32f2a0f22fc902856d008e9dfa6"
+        },
+        {
+          "path": "assets/t1-comparison.webp",
+          "sha256": "f319bd944752220fc01bbfc96a1c053be3b0aafb43b5fab66c707f64723fb250"
+        },
+        {
+          "path": "assets/t1-thumb.jpg",
+          "sha256": "88454e9bb398a1dccbd901259304203ca3ace4974e4b9cac1fbf6c565347ef27"
+        }
+      ]
+    },
+    {
+      "name": "Through the scope",
+      "id": "t2",
+      "note": "The teaser uses different visual effects here. Compare the two skylines and the points of light.",
+      "film": "t",
+      "frame": 17,
+      "count": 34,
+      "source": 108.41666666666667,
+      "ref": 12.708333333333334,
+      "rfps": 24,
+      "autoAnchor": [
+        15.958333333333334,
+        14.416666666666666,
+        0.8188744
+      ],
+      "run": 14.416666666666666,
+      "localAtFocus": true,
+      "assets": [
+        {
+          "path": "assets/t2-comparison.mp4",
+          "sha256": "6abffc434bedb2e137e9b9e1d5682c92f014ace78a37678da6bdff295bf3046e"
+        },
+        {
+          "path": "assets/t2-comparison.webp",
+          "sha256": "033da5685fdd6dcf042f24773eeecce1c4f34f6934deb341d67a1bbb6cab9498"
+        },
+        {
+          "path": "assets/t2-thumb.jpg",
+          "sha256": "1029f6c2d0b69491e8dd31bd1bd3a0710ce7b7ff749c33132d066e24605bf450"
+        }
+      ]
+    },
+    {
+      "name": "Firelight",
+      "id": "s0",
+      "note": "Watch the warm light on the cheek and the folds in the dark fabric.",
+      "film": "s",
+      "frame": 12,
+      "count": 31,
+      "source": 131.08333333333334,
+      "ref": 14.166666666666666,
+      "rfps": 24,
+      "autoAnchor": [
+        14.166666666666666,
+        14.083333333333334,
+        0.88867223
+      ],
+      "run": 14.083333333333334,
+      "localAtFocus": true,
+      "assets": [
+        {
+          "path": "assets/s0-comparison.mp4",
+          "sha256": "0d7817f75a0f95918e2c3aa509a20e6eb02d8c6a43bb7a05bad080ee48691c8a"
+        },
+        {
+          "path": "assets/s0-comparison.webp",
+          "sha256": "624e6c5d8e132cf7f553bbc3f82e55eed0e96852fe2bf45e663486717a270eb0"
+        },
+        {
+          "path": "assets/s0-thumb.jpg",
+          "sha256": "0e3825c239d89114957354b815aeac887d210dbb64c9f146d17cad9432f672e9"
+        }
+      ]
+    },
+    {
+      "name": "Snow pass",
+      "id": "s1",
+      "note": "Look for separation between the mountain ridges and the snow. The trailer has a different background grade.",
+      "film": "s",
+      "frame": 12,
+      "count": 30,
+      "source": 33.041666666666664,
+      "ref": 6.875,
+      "rfps": 24,
+      "autoAnchor": [
+        9.5,
+        7.375,
+        0.90829563
+      ],
+      "run": 9.041666666666666,
+      "localAtFocus": true,
+      "assets": [
+        {
+          "path": "assets/s1-comparison.mp4",
+          "sha256": "98c953470a8ff4f439167c32ad7b6b7d85da027b9093fc0c2c7556dd51825a60"
+        },
+        {
+          "path": "assets/s1-comparison.webp",
+          "sha256": "f7530969370b4ee21dfd43fbac779b9438e016656feec058794764165b080f74"
+        },
+        {
+          "path": "assets/s1-thumb.jpg",
+          "sha256": "882674df981fc13301de710536c5a963b8e009a4f5d42fac36ba78724748a147"
+        }
+      ]
+    },
+    {
+      "name": "Old town",
+      "id": "s2",
+      "note": "Follow the lines on the stone wall and the darker surfaces under the eaves.",
+      "film": "s",
+      "frame": 9,
+      "count": 26,
+      "source": 157.75,
+      "ref": 19.166666666666668,
+      "rfps": 24,
+      "autoAnchor": [
+        18.333333333333332,
+        18.916666666666668,
+        0.81061196
+      ],
+      "run": 18.75,
+      "localAtFocus": true,
+      "assets": [
+        {
+          "path": "assets/s2-comparison.mp4",
+          "sha256": "ea541d433049b99c36150e329e308b6c1463fd8166a6343c450fcd0af15275ac"
+        },
+        {
+          "path": "assets/s2-comparison.webp",
+          "sha256": "98ff0346d4e0918b641f32114b541cb8b37e43ce0307998a7274b1bf02292531"
+        },
+        {
+          "path": "assets/s2-thumb.jpg",
+          "sha256": "4621b2cbddf0ad03963444369ab491bd602db3983626910319312f59c2ff99a8"
+        }
+      ]
+    },
+    {
+      "name": "Butterfly",
+      "id": "b0",
+      "note": "Watch the outline of the wing and the fur against the blue sky.",
+      "film": "b",
+      "frame": 7,
+      "count": 15,
+      "source": 192.45833333333334,
+      "ref": 25.0,
+      "rfps": 25,
+      "autoAnchor": [
+        22.416666666666668,
+        24.96,
+        0.96900225
+      ],
+      "run": 22.458333333333332,
+      "localAtFocus": true,
+      "assets": [
+        {
+          "path": "assets/b0-comparison.mp4",
+          "sha256": "85fcb3c72506f697a536abba7bd20a230d9799ec35beca6a98e6cae5f7198f70"
+        },
+        {
+          "path": "assets/b0-comparison.webp",
+          "sha256": "fa176993f0f8d318548a9b3ff1e91a169f5dce403520a3a9ef464aa2c45c9640"
+        },
+        {
+          "path": "assets/b0-thumb.jpg",
+          "sha256": "602404a32d186f0d6a8ddd4806856dd9206e1d09b9a9da33206cac565d82a65f"
+        }
+      ]
+    },
+    {
+      "name": "In the shade",
+      "id": "b1",
+      "note": "Compare the grass in sunlight with the fur in the shade. The two edits have slightly different staging.",
+      "film": "b",
+      "frame": 7,
+      "count": 14,
+      "source": 161.41666666666666,
+      "ref": 15.2,
+      "rfps": 25,
+      "autoAnchor": [
+        13.208333333333334,
+        15.04,
+        0.87524843
+      ],
+      "run": 13.416666666666666,
+      "localAtFocus": true,
+      "assets": [
+        {
+          "path": "assets/b1-comparison.mp4",
+          "sha256": "cc8fb4301218dc2ee41e0969a1eb8ac217ebadaa1367fd67c563baca0855057c"
+        },
+        {
+          "path": "assets/b1-comparison.webp",
+          "sha256": "4ec1b6f05f9cdfa11314c311c4a273fea1a300b2fb261c78359148153bc62bd5"
+        },
+        {
+          "path": "assets/b1-thumb.jpg",
+          "sha256": "bef767d992e186f0b214477b2e3bed8960fd9204999058b669b8f94fe5d41899"
+        }
+      ]
+    },
+    {
+      "name": "Close encounter",
+      "id": "b2",
+      "note": "Look at the eyes and whiskers. A small change in lighting is visible across the shot.",
+      "film": "b",
+      "frame": 6,
+      "count": 14,
+      "source": 334.8333333333333,
+      "ref": 21.12,
+      "rfps": 25,
+      "autoAnchor": [
+        31.166666666666668,
+        21.44,
+        0.9803482
+      ],
+      "run": 30.833333333333332,
+      "localAtFocus": true,
+      "assets": [
+        {
+          "path": "assets/b2-comparison.mp4",
+          "sha256": "a8bcc10005a75f32a1684c29a06f32f8d711b7a9b72e89aaf88d5e0ebd81a67b"
+        },
+        {
+          "path": "assets/b2-comparison.webp",
+          "sha256": "0beccca14d566d0b06774241a23d73cd1341185c62224d3829f291a580d69043"
+        },
+        {
+          "path": "assets/b2-thumb.jpg",
+          "sha256": "20ac53cac0992b8f53a39328bc990ab1bfed7d877358f4378f0a14fd45408e9a"
+        }
+      ]
+    }
+  ]
+}

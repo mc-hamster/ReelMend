@@ -1,0 +1,299 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="description" content="Compare a degraded film excerpt, a ReelMend 2.0 Auto export and the corresponding trailer shot in nine scenes from three open movies.">
+<title>ReelMend 2.0 · Restoration gallery</title>
+<style>
+:root{color-scheme:dark;--bg:#090f16;--panel:#111c28;--line:#273542;--text:#f1f6fa;--muted:#acbccb;--mint:#73f1d3;--sand:#ffce8e;--blue:#aed7ff;font:15px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",system-ui,sans-serif}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(ellipse at top right,#112633 0,transparent 52%),var(--bg);color:var(--text);min-height:100vh}button,input,select{accent-color:var(--mint);font:inherit}button,select{border:1px solid var(--line);border-radius:9px;background:var(--panel);color:var(--text);cursor:pointer;font-weight:550;padding:8px 13px;line-height:1.3}button:hover,select:hover{border-color:#7894a7}button:disabled{opacity:.48;cursor:default}button:focus-visible,a:focus-visible,summary:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--mint);outline-offset:3px}button:active:not(:disabled){transform:translateY(1px)}
+a{color:var(--mint);text-decoration:none}a:hover{text-decoration:underline}h1,h2,h3,p,figure{margin:0}h1{font-size:clamp(29px,3vw,46px);letter-spacing:-.046em;line-height:1.1}h2{font-size:20px;letter-spacing:-.025em}small,.small{font-size:13px}p,small,.dim{color:var(--muted)}strong{color:var(--text)}
+header,main,footer{max-width:1590px;margin:auto;padding-inline:clamp(16px,3.65vw,65px)}.row,header,.top,.nav,.controls,.caps,.legend,.group,.filmname,.foot,.info,.track,.subtitle{display:flex;align-items:center;gap:12px}.between,.top,.controls,.caps,.filmname,.foot,header{justify-content:space-between}.wrap{flex-wrap:wrap}header{height:74px;border-bottom:1px solid var(--line)}header a{color:#d8e4ec;font-size:14px}.brand{display:flex;align-items:center;font-size:23px;line-height:1;font-weight:700;letter-spacing:-.04em;gap:10px}.brand svg{display:block;color:var(--mint)}.brand strong{font-size:12px;background:#16362f;color:var(--mint);padding:5px 7px;letter-spacing:.01em;border-radius:6px}.top{margin:22px 0 18px;align-items:flex-end;flex-wrap:wrap}.eyebrow,.num,.mono,time,output{font:12px/1.4 ui-monospace,"SFMono-Regular",Menlo,monospace;font-variant-numeric:tabular-nums}.eyebrow{color:var(--mint);font-weight:600;text-transform:uppercase;letter-spacing:.12em;margin:0 0 8px}
+.nav{gap:8px}.nav .num{margin-right:8px;color:var(--muted)}.ico{padding:0;width:35px;height:35px;display:grid;place-items:center;flex:none;font-size:18px}.group{gap:3px;padding:4px;background:#070d14;border-radius:11px;border:1px solid var(--line)}.group button{font-size:13px;background:transparent;border:0;color:var(--muted);white-space:nowrap;padding:8px 14px}.group button[aria-pressed=true]{background:#243843;color:var(--mint)}.group button:hover{color:white}
+.subtitle{margin:0 0 17px;font-size:14px;gap:8px}.subtitle .dot{width:7px;height:7px;background:var(--sand);border-radius:50%;flex:none}
+#panes{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:12px}figure,#split{border-radius:13px;background:#0e1822;overflow:hidden;border:1px solid var(--line);min-width:0}figure:nth-child(2){border-color:#3c887b}.caps{padding:12px 14px;gap:8px}.legend{gap:9px;font-weight:620;line-height:1.22;font-size:15px}.tag{font:650 14px/26px ui-monospace,monospace;text-align:center;min-width:26px;border-radius:7px;color:var(--sand);background:#473521}.b{color:var(--mint);background:#103e39}.c{color:var(--blue);background:#23384e}time{color:var(--muted);font-size:11px}
+canvas{display:block;width:100%;background:#020507;cursor:zoom-in;aspect-ratio:var(--ratio,2.4);touch-action:pan-y}canvas.big{cursor:grab;touch-action:none}canvas.big:active{cursor:grabbing}#split{margin:auto;max-width:1090px;position:relative}#split canvas{cursor:ew-resize;touch-action:none}#split .legend{position:absolute;top:12px;left:12px;z-index:2;background:#050a11d9;padding:6px 11px 6px 6px;border-radius:9px;pointer-events:none}#split .right{right:12px;left:auto}#split .grip{position:absolute;top:0;bottom:0;width:2px;background:white;box-shadow:0 0 3px #0008;pointer-events:none}#split .grip span{border-radius:100%;display:grid;place-items:center;width:34px;height:34px;background:#fff;color:#111e27;position:absolute;left:1px;top:50%;transform:translate(-50%,-50%);font-size:20px}
+[hidden]{display:none!important}.controls{padding:13px 0;gap:17px;border-bottom:1px solid var(--line);flex-wrap:wrap}.track{flex:1;min-width:300px;gap:8px}.track input{min-width:70px;width:100%;cursor:pointer}.track output{white-space:nowrap;color:#dce8f1}#play{background:var(--mint);color:#06221e;border-color:var(--mint);min-width:92px;display:flex;gap:9px;justify-content:center;align-items:center}#play svg{width:14px;height:14px;fill:currentColor}.tools{gap:7px}.tools button,.tools select,.track select{font-size:13px}.tools button{min-width:42px}.tools button[aria-pressed=true]{color:var(--mint);border-color:#498b7d;background:#143631}.tools .small{margin-right:3px}.controls .sep{height:23px;width:1px;background:var(--line)}
+#note{font-size:14px;color:#d6e1e9;line-height:1.5;flex:1}#hint{font-size:12px;white-space:nowrap;color:var(--muted)}.info{justify-content:space-between;padding:14px 0;gap:10px}.settings{border:1px solid var(--line);border-radius:12px;background:#101a25;font-size:13px}.settings summary{cursor:pointer;padding:12px 17px;list-style:none;display:flex;align-items:center;justify-content:space-between;gap:14px}.settings summary::-webkit-details-marker{display:none}.settings summary:after{content:'＋';color:var(--mint);font-size:18px}.settings[open] summary:after{content:'−'}.settings summary strong{display:flex;align-items:center;gap:7px;white-space:nowrap}.settings summary small{flex:1}.numbers{display:grid;grid-template-columns:repeat(5,1fr);gap:8px;margin:0 17px 12px}.numbers div{background:#0a121b;border-radius:8px;padding:10px 13px;display:flex;align-items:center;gap:7px;justify-content:space-between}.numbers b{color:var(--mint);font:600 17px ui-monospace,monospace}.settings p{margin:0 17px 13px}
+.library{margin:24px 0 18px}.shelf{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:24px}.filmname{font-size:14px;margin:9px 0 10px;color:#dfebf1}.filmname small{font-size:12px}.strip{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}button.scene{display:block;text-align:left;min-width:0;padding:0;overflow:hidden;color:#c5d3e0;background:none;border:none}.scene img{display:block;width:100%;aspect-ratio:2.08;object-fit:cover;opacity:.72;border-radius:8px;border:2px solid transparent}.scene span{font-weight:520;font-size:12px;display:block;padding:5px 2px;line-height:1.3}.scene[aria-pressed=true]{color:var(--mint)}.scene[aria-pressed=true] img{border-color:var(--mint);opacity:1}.scene:hover img{opacity:1}
+.foot{border-top:1px solid var(--line);align-items:flex-start;padding:18px 0 30px;gap:15px;font-size:13px}.foot p{max-width:90ch}.foot a{white-space:nowrap}.textbtn{background:none;border:0;color:var(--mint);padding:0;font-size:14px}.license{display:block;font-size:13px;color:var(--muted);margin:16px 0}.license a{white-space:nowrap}
+dialog{background:#101b27;color:#eaf2fc;border:1px solid #304455;border-radius:16px;max-width:720px;width:93vw;max-height:87vh;padding:0;overflow:auto}dialog::backdrop{background:#03080edb}dialog .heading{background:#101b27;position:sticky;top:0;z-index:3;padding:19px 24px;border-bottom:1px solid var(--line)}dialog .inside{padding:22px 24px}dialog h3{font-size:18px;margin:0 0 7px}dialog p{margin:0 0 13px;max-width:70ch}dialog section{border-top:1px solid var(--line);margin-top:20px;padding-top:17px}.credits{font-size:14px}dialog a{display:inline-block;margin-right:9px}#error{font-size:13px;color:var(--sand);padding:9px 0}#video{width:1px;height:1px;position:absolute;z-index:-1;left:0;opacity:0;pointer-events:none}.screenreader{position:absolute;width:1px;height:1px;padding:0;overflow:hidden;clip-path:inset(50%)}
+@media(max-width:1050px){.numbers{grid-template-columns:repeat(3,1fr)}.caps{padding:10px}.caps time{display:none}.shelf{gap:15px}.info{align-items:flex-start;flex-direction:column}.track{flex-basis:100%}.controls{gap:10px}.tools{margin-left:auto}.controls .sep{display:none}}
+@media(max-width:730px){header{height:60px}header .nav a{display:none}header .nav{gap:10px}.brand{font-size:20px}.top{gap:12px;margin:17px 0 10px}.subtitle{align-items:baseline;font-size:13px}.top>div:first-child{width:100%}.top .row{width:100%;justify-content:space-between}.group{gap:0}.group button{font-size:12px;padding:8px 10px}.nav .num{display:none}#panes{grid-template-columns:1fr;gap:8px}.caps{position:absolute;padding:0;top:7px;left:7px;background:#06131cea;border-radius:7px}figure{position:relative}.legend{font-size:12px;gap:6px;padding-right:8px}.tag{font-size:12px;line-height:22px;min-width:22px}.controls{flex-wrap:wrap}.track{min-width:100%;gap:5px}#play{font-size:13px;min-width:63px;padding:9px 6px;gap:5px}.track select{padding:8px 6px}.track .ico{height:32px;width:30px}.tools{margin:0}.tools .small{display:none}.tools button{padding:8px}.shelf{grid-template-columns:1fr}.numbers{grid-template-columns:1fr 1fr;font-size:12px}.numbers div{padding:8px}.settings summary{display:grid;grid-template-columns:1fr auto;gap:3px}.settings summary small{grid-column:1}.settings summary:after{grid-column:2;grid-row:1/3}#hint{white-space:normal}.foot{display:block}.foot p{margin-bottom:12px}.library{margin-top:17px}#split .legend{font-size:11px;top:5px;left:5px;padding:3px 6px 3px 3px}#split .right{left:auto;right:5px}.scene span{font-size:13px}}
+</style></head>
+<body>
+<header><div class="brand"><svg width="30" height="26" viewBox="0 0 30 26" fill="none" aria-hidden="true"><rect x="1" y="2" width="28" height="22" rx="4" stroke="currentColor" stroke-width="2"/><path d="M2 7H28M2 19H28M8 2v5m7-5v5m7-5v5M8 19v5m7-5v5m7-5v5" stroke="currentColor" stroke-width="1.8"/><path d="M12 9v8l7-4z" fill="currentColor"/></svg>ReelMend<strong>2.0</strong></div>
+<div class="nav"><button class="textbtn" id="rights">Sources &amp; method</button><a href="https://github.com/mc-hamster/ReelMend" target="_blank" rel="noopener noreferrer">GitHub ↗</a></div></header>
+<main>
+<div class="top">
+<div aria-live="polite"><div class="eyebrow" id="film">Restoration gallery</div><h1 id="title">Compare the restoration</h1></div>
+<div class="row">
+<div class="group" aria-label="Comparison view"><button id="abc" aria-pressed="true">A / B / C</button><button id="ab" aria-pressed="false">A ↔ B</button><button id="bc" aria-pressed="false">B ↔ C</button></div>
+<div class="nav"><span class="num" id="count"></span><button class="ico" id="prev" aria-label="Previous scene">←</button><button class="ico" id="next" aria-label="Next scene">→</button></div></div>
+</div>
+<p class="subtitle"><span class="dot"></span><span>We added heavy blur, flicker, noise and a blue cast to the film excerpt in A. ReelMend used the separate trailer or teaser in C to restore it.</span></p>
+<div id="panes"></div>
+<div id="split" hidden>
+<canvas id="wipe" aria-label="Drag to compare the two pictures"></canvas>
+<div class="legend left"></div><div class="legend right"></div>
+<div class="grip"><span>↔</span></div>
+</div>
+<div class="row" id="splitrow" hidden><label for="divider" class="small dim">Divider</label><input id="divider" type="range" min="0" max="100" value="50" style="flex:1"></div>
+<div class="controls">
+<div class="track"><button id="play" aria-label="Play loop"></button><button class="ico" id="back" aria-label="Previous frame" title="Previous frame">‹</button>
+<input type="range" value="0" min="0" max="23" step="1" id="seek" aria-label="Video frame"><button class="ico" id="forward" aria-label="Next frame" title="Next frame">›</button>
+<output id="frame"></output><select id="speed" aria-label="Playback speed"><option value="0.25">¼×</option><option value="0.5">½×</option><option value="1" selected>1×</option></select></div>
+<div class="sep"></div>
+<div class="row tools"><span class="small dim">Linked zoom</span><button id="fit" aria-pressed="true">Fit</button><button id="two" aria-pressed="false">2×</button><button id="four" aria-pressed="false">4×</button><button id="reset" class="textbtn" title="Reset the frame and view">Reset</button></div>
+</div>
+<div id="error" hidden></div>
+<div class="info"><span id="note"></span><span id="hint">Click to zoom · Drag to pan · ← → for scenes</span></div>
+<details class="settings"><summary><strong>Auto settings</strong><small id="summary"></small></summary><div class="numbers" id="levels"></div><p id="autoInfo"></p></details>
+<div class="library"><div class="row between"><h2>Scene library</h2><small>3 open films &nbsp; · &nbsp; 9 scenes</small></div><div class="shelf" id="shelf"></div></div>
+<div id="currentCredit" class="license"></div>
+</main>
+<footer><div class="foot"><p>Film and trailer excerpts are adapted under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">CC BY 3.0</a>. Silent clips are trimmed, aligned and resized for comparison. No endorsement is implied.</p><button class="textbtn" id="credits">Full credits &amp; licenses</button></div></footer>
+<dialog id="dialog" aria-labelledby="about">
+<div class="heading row between"><h2 id="about">Sources &amp; method</h2><button class="ico" id="close" aria-label="Close">×</button></div>
+<div class="inside">
+<h3>Three views of the same shot</h3>
+<p><b>A · Degraded input.</b> The starting material is a lower-resolution film release. We softened and downsampled the footage to 62% of its original width and height, then resized it back. We reduced contrast and saturation and added a vignette, a blue cast, noise, brightness pulsing and heavier H.264 compression.</p>
+<p><b>B · ReelMend 2.0.</b> The released Auto engine processed the degraded film clips using the independently released trailer or teaser. Each frame shown here comes from a 10-bit HEVC export. No manual grading was applied afterward.</p>
+<p><b>C · Reference.</b> The matching moment from the separate promotional cut. Framing, lighting and effects can differ. This is a visual guide. The finished film may use a different grade.</p>
+<p>Auto analyzed a separate reel for each film. The Tears of Steel excerpts use short exports with one second of lead-in. All views are silent and share a 24 fps playback clock. The player uses an 8-bit H.264 web copy. The reference was resized to the comparison layout, with black bars cropped where necessary. Short loops show selected matches. The higher-resolution source remains available from the publishers.</p>
+<p>Check fine edges, dark surfaces and motion. Results vary with the recording and the quality of the reference match.</p>
+<div class="credits" id="sources"></div>
+<section><h3>Reuse</h3><p>The comparison media, including the modifications described here, is shared under <a href="https://creativecommons.org/licenses/by/3.0/" target="_blank" rel="noopener noreferrer">Creative Commons Attribution 3.0 Unported</a>. Retain the film credits, source links, license and modification notices with the clips. No soundtrack, title cards or project logos are included. No endorsement is implied.</p>
+<p><a href="https://github.com/mc-hamster/ReelMend/tree/v2.0" target="_blank" rel="noopener noreferrer">ReelMend 2.0 source ↗</a> <a href="https://github.com/mc-hamster/ReelMend/blob/v2.0/LICENSE" target="_blank" rel="noopener noreferrer">Viewer code · GPL-3.0-only</a></p><small>© 2026 ReelMend contributors. No warranty is provided.</small></section>
+</div></dialog>
+<video muted playsinline loop id="video" preload="metadata" aria-hidden="true" tabindex="-1"></video>
+<noscript>This comparison viewer needs JavaScript to keep all three images synchronized. Film and trailer credits are included in the publication package.</noscript>
+<script>
+const gallery={"films":{"b":{"slug":"big-buck-bunny","name":"Big Buck Bunny","year":2008,"credit":"(c) copyright 2008, Blender Foundation / www.bigbuckbunny.org","team":"Peach Open Movie Team","license":"https://peach.blender.org/about/","download":"https://peach.blender.org/download/","trailer":"https://peach.blender.org/trailer-page/","kind":"Official trailer","native":"640 × 359","screen":[960,540],"sourceFile":{"url":"https://download.blender.org/peach/bigbuckbunny_movies/BigBuckBunny_640x360.m4v.zip","sha256":"7118242b6728d40c871479c5b3c0f0fb27d748089df15d7f1b469f297c74a2d6"},"refFile":{"url":"https://download.blender.org/peach/trailer/trailer_1080p.mov","sha256":"67a3abdfd142e6c32a1994960077a5669b59a5745adceac41de8de540736dc9f"},"settings":{"levels":[79,77,0,0,59],"ai":0,"tone":0,"shared":false,"pairs":7,"flicker":56},"director":"Sacha Goedegebure","description":"The 640-pixel-wide film release is compared with the 1080p trailer. The film was normalized to 640 × 360 for processing. Both film views are displayed at 960 × 540. The 25 fps trailer plays at 24 fps for frame alignment."},"s":{"slug":"sintel","name":"Sintel","year":2010,"credit":"© copyright Blender Foundation | durian.blender.org","team":"Durian Open Movie Team","license":"https://durian.blender.org/sharing/","download":"https://durian.blender.org/download/","trailer":"https://durian.blender.org/download/","kind":"Official trailer","native":"1280 × 544","screen":[1280,544],"sourceFile":{"url":"https://download.blender.org/demo/movies/Sintel.2010.720p.mkv.zip","sha256":"4f013b146ec6480813b1a515bfb96a2ae3e350644e4338373b8365a06a024b84"},"refFile":{"url":"https://download.blender.org/durian/trailer/sintel_trailer-1080p.mp4","sha256":"34bbd52a4b89fdf63c8ace50b268da26653a59508288100cd3c23de276db7931"},"settings":{"levels":[86,61,0,0,49],"ai":26,"tone":0,"shared":false,"pairs":6,"flicker":58},"director":"Colin Levy","description":"The 720p film release is paired with the 1080p trailer. We cropped the black letterbox bars from the reference for this display. The film and trailer have slightly different lighting and framing."},"t":{"slug":"tears-of-steel","name":"Tears of Steel","year":2012,"credit":"(CC) Blender Foundation | mango.blender.org","team":"Mango Open Movie Project","license":"https://mango.blender.org/sharing/","download":"https://mango.blender.org/download/","trailer":"https://mango.blender.org/production/tears-of-steel-teaser/","kind":"Official teaser","native":"1280 × 534","screen":[1280,534],"sourceFile":{"url":"https://download.blender.org/demo/movies/ToS/tears_of_steel_720p.mov","sha256":"efa9062d9cdb7a338e40ad530dfdf234806743f29ae6a1a136b97ece4e588e8f"},"refFile":{"url":"https://download.blender.org/demo/movies/tears-of-steel_teaser.mp4.zip","sha256":"f394ebe25189045de4ffccaaa0edee280dfd4993e4b118629474adb0548a7984"},"settings":{"levels":[64,80,0,18,61],"ai":18,"tone":0,"shared":false,"pairs":11,"flicker":70},"director":"Ian Hubert","description":"The 720p distribution of the film is paired with the separately released teaser. Only effects and environment shots are included. The teaser has some different visual effects."}},"scenes":[{"name":"Clock tower","id":"t0","note":"Check the warm stonework, the mechanical edges and the gradient in the clouds.","film":"t","frame":18,"count":35,"source":438.9166666666667,"ref":19.25,"rfps":24,"autoAnchor":[32.875,19.208333333333332,0.9355819],"run":32.916666666666664,"localAtFocus":true},{"name":"Inside the tower","id":"t1","note":"Look into the shadows behind the cables. The background stays visible through the opening.","film":"t","frame":12,"count":21,"source":75.75,"ref":5.583333333333333,"rfps":24,"autoAnchor":[8.583333333333334,6.416666666666667,0.91421247],"run":7.75,"localAtFocus":true},{"name":"Through the scope","id":"t2","note":"The teaser uses different visual effects here. Compare the two skylines and the points of light.","film":"t","frame":17,"count":34,"source":108.41666666666667,"ref":12.708333333333334,"rfps":24,"autoAnchor":[15.958333333333334,14.416666666666666,0.8188744],"run":14.416666666666666,"localAtFocus":true},{"name":"Firelight","id":"s0","note":"Watch the warm light on the cheek and the folds in the dark fabric.","film":"s","frame":12,"count":31,"source":131.08333333333334,"ref":14.166666666666666,"rfps":24,"autoAnchor":[14.166666666666666,14.083333333333334,0.88867223],"run":14.083333333333334,"localAtFocus":true},{"name":"Snow pass","id":"s1","note":"Look for separation between the mountain ridges and the snow. The trailer has a different background grade.","film":"s","frame":12,"count":30,"source":33.041666666666664,"ref":6.875,"rfps":24,"autoAnchor":[9.5,7.375,0.90829563],"run":9.041666666666666,"localAtFocus":true},{"name":"Old town","id":"s2","note":"Follow the lines on the stone wall and the darker surfaces under the eaves.","film":"s","frame":9,"count":26,"source":157.75,"ref":19.166666666666668,"rfps":24,"autoAnchor":[18.333333333333332,18.916666666666668,0.81061196],"run":18.75,"localAtFocus":true},{"name":"Butterfly","id":"b0","note":"Watch the outline of the wing and the fur against the blue sky.","film":"b","frame":7,"count":15,"source":192.45833333333334,"ref":25.0,"rfps":25,"autoAnchor":[22.416666666666668,24.96,0.96900225],"run":22.458333333333332,"localAtFocus":true},{"name":"In the shade","id":"b1","note":"Compare the grass in sunlight with the fur in the shade. The two edits have slightly different staging.","film":"b","frame":7,"count":14,"source":161.41666666666666,"ref":15.2,"rfps":25,"autoAnchor":[13.208333333333334,15.04,0.87524843],"run":13.416666666666666,"localAtFocus":true},{"name":"Close encounter","id":"b2","note":"Look at the eyes and whiskers. A small change in lighting is visible across the shot.","film":"b","frame":6,"count":14,"source":334.8333333333333,"ref":21.12,"rfps":25,"autoAnchor":[31.166666666666668,21.44,0.9803482],"run":30.833333333333332,"localAtFocus":true}],"order":["t","s","b"]};
+const media={};
+// SPDX-License-Identifier: GPL-3.0-only
+// Copyright 2026 ReelMend contributors
+const $=id=>document.getElementById(id);
+const video=$('video'), wipe=$('wipe'), deck=$('panes');
+const films=gallery.films, scenes=gallery.scenes;
+const pad=v=>String(v).padStart(2,'0');
+const cap=(n,lo=0,hi=1)=>Math.max(lo,Math.min(hi,n));
+const file=key=>media[key]||'assets/'+key;
+const labels=['Degraded input','ReelMend 2.0','Trailer reference'];
+const legend=i=>'<span class="tag '+('abc'[i])+'">'+('ABC'[i])+'</span>'+labels[i];
+const link=(url,name)=>'<a href="'+url+'" target="_blank" rel="noopener noreferrer">'+name+' ↗</a>';
+function stamp(t){
+ const ms=Math.round(t*1000);
+ return pad(Math.floor(ms/60000))+':'+pad(Math.floor(ms/1000)%60)+'.'+String(ms%1000).padStart(3,'0')
+}
+let at=0, view='abc', zoom=1, center=[.5,.5], divider=50, focus=0, current=0;
+let videoURL=null;
+let still=null, stillReady=false, videoReady=false, playing=false, epoch=0, raf=0, resSeek=null;
+const panes=labels.map((label,i)=>{
+ const f=document.createElement('figure');
+ f.innerHTML='<figcaption class="caps"><div class="legend"></div><time></time></figcaption><canvas role="img"></canvas>';
+ deck.append(f);
+ return {canvas:f.querySelector('canvas'),label:f.querySelector('.legend'),time:f.querySelector('time')};
+});
+const thumbs=[];
+for(const code of gallery.order){
+ const film=films[code], group=document.createElement('div');
+ group.innerHTML='<div class="filmname"><strong>'+film.name+'</strong><small>'+film.year+'</small></div><div class="strip"></div>';
+ $('shelf').append(group);
+ scenes.forEach((s,i)=>{
+   if(s.film!==code)return;
+   let item=document.createElement('button');item.className='scene';
+   item.setAttribute('aria-label',film.name+' · '+s.name);
+   item.innerHTML='<img alt=""><span>'+s.name+'</span>';
+   item.firstChild.src=file(s.id+'-thumb.jpg');item.onclick=()=>change(i);
+   group.lastElementChild.append(item);thumbs[i]=item;
+ });
+ const source=document.createElement('section');
+ source.innerHTML='<h3>'+film.name+' · '+film.year+'</h3><p><strong>'+film.credit+'</strong><br>'+film.team+' · Directed by '+film.director+'</p><p>'+film.description+'</p><p>'+link(film.license,'Publisher’s terms')+' '+link('https://creativecommons.org/licenses/by/3.0/','CC BY 3.0')+'</p><p>'+link(film.sourceFile.url,'Film download')+' '+link(film.refFile.url,film.kind+' download')+'</p>';
+ $('sources').append(source);
+}
+function paint(){
+ const s=scenes[at], [w,h]=films[s.film].screen;
+ const source=videoReady&&video.readyState>=2?video:stillReady?still:null;
+ const fromX=cap(center[0]-0.5/zoom,0,1-1/zoom);
+ const fromY=cap(center[1]-0.5/zoom,0,1-1/zoom);
+ function draw(c,i,part=false){
+   const ctx=c.getContext('2d',{alpha:false});
+   if(!source){ctx.fillStyle='#0c151e';ctx.fillRect(0,0,w,h);return}
+   ctx.save();
+   if(part){ctx.beginPath();ctx.rect(0,0,w*divider/100,h);ctx.clip()}
+   ctx.imageSmoothingEnabled=true;
+   ctx.drawImage(source,w*fromX,h*(i+fromY),w/zoom,h/zoom,0,0,w,h);ctx.restore();
+ }
+ if(view==='abc')panes.forEach((p,i)=>draw(p.canvas,i));
+ else {let left=view==='ab'?0:1;draw(wipe,left+1);draw(wipe,left,true)}
+}
+function readout(n){
+ const s=scenes[at];
+ current=cap(Math.round(n),0,s.count-1);
+ $('seek').value=current;
+ $('frame').textContent=pad(current+1)+' / '+s.count;
+ const position=stamp(s.source+current/24);
+ panes[0].time.textContent=position;panes[1].time.textContent=position;
+ panes[2].time.textContent=stamp(s.ref+current/s.rfps);
+}
+function playState(){
+ $('play').setAttribute('aria-label',playing?'Pause loop':'Play loop');
+ $('play').innerHTML='<svg viewBox="0 0 16 16" aria-hidden="true"><path d="'+(playing?'M3 2h4v12H3zM10 2h4v12h-4z':'M3 1l11 7-11 7z')+'"/></svg>'+(playing?'Pause':'Play');
+}
+function stop(){
+ playing=false;video.pause();cancelAnimationFrame(raf);playState();
+}
+function drawLoop(){
+ if(!playing)return;
+ if(!video.seeking && video.readyState>=2){readout(Math.floor(video.currentTime*24+.001));paint()}
+ raf=requestAnimationFrame(drawLoop)
+}
+function fail(){
+ stop();$('error').hidden=false;$('error').textContent='Video playback is unavailable. You can still inspect the selected frame and compare it with the wipe.';
+ videoReady=false;stillReady=!!(still&&still.naturalWidth);readout(focus);paint();
+ ['play','seek','back','forward'].forEach(id=>$(id).disabled=true);
+}
+async function toggle(){
+ if(playing){stop();return}
+ if(!videoReady)return;
+ const key=epoch;
+ try{
+   video.playbackRate=Number($('speed').value);
+   await video.play();
+   if(key===epoch&&!video.paused){playing=true;playState();cancelAnimationFrame(raf);drawLoop()}
+ }catch(e){if(key===epoch&&e.name!=='AbortError')fail()}
+}
+function go(n){
+ stop();
+ const s=scenes[at];
+ n=(n+s.count)%s.count;
+ readout(n);
+ resSeek=n;
+ if(video.readyState>=1)video.currentTime=(n+.18)/24;
+}
+function split(n){
+ divider=cap(n,0,100);
+ $('divider').value=divider;
+ document.querySelector('.grip').style.left=divider+'%';paint()
+}
+function setView(mode){
+ view=mode;
+ for(const m of ['abc','ab','bc'])$(m).setAttribute('aria-pressed',String(view===m));
+ deck.hidden=view!=='abc';$('split').hidden=$('splitrow').hidden=view==='abc';
+ const left=view==='ab'?0:1;
+ document.querySelector('#split .left').innerHTML=legend(left);
+ document.querySelector('#split .right').innerHTML=legend(left+1);
+ $('hint').textContent=view==='abc'?'Click to zoom · Drag to pan · ← → for scenes':'Drag the divider or use the slider to compare.';
+ split(50);
+}
+function magnify(factor){
+ zoom=factor;
+ if(factor===1)center=[.5,.5];
+ ['fit','two','four'].forEach((id,j)=>$(id).setAttribute('aria-pressed',String(zoom===2**j)));
+ panes.forEach(p=>p.canvas.classList.toggle('big',factor>1));
+ paint()
+}
+function change(i){
+ stop();epoch++;const key=epoch;
+ at=(i+scenes.length)%scenes.length;
+ const s=scenes[at],film=films[s.film],[w,h]=film.screen;
+ labels[2]=s.film==='t'?'Teaser reference':'Trailer reference';
+ $('title').textContent=s.name;
+ $('film').textContent=film.name+'   /   '+film.year;
+ $('count').textContent=pad(at+1)+' / '+pad(scenes.length);
+ $('note').textContent=s.note;
+ $('error').hidden=true;
+ $('currentCredit').innerHTML='<strong>'+film.name+'</strong> · '+film.credit+' · '+link(film.license,'Publisher’s terms');
+ $('seek').max=s.count-1;focus=s.frame;resSeek=focus;
+ $('seek').setAttribute('aria-label','Frame in '+s.name);
+ videoReady=stillReady=false;
+ ['play','seek','back','forward'].forEach(id=>$(id).disabled=true);
+ thumbs.forEach((el,n)=>el.setAttribute('aria-pressed',String(n===at)));
+ document.documentElement.style.setProperty('--ratio',w+'/'+h);
+ for(const c of [...panes.map(p=>p.canvas),wipe]){c.width=w;c.height=h}
+ panes.forEach((p,n)=>{p.label.innerHTML=legend(n);p.canvas.setAttribute('aria-label',s.name+' · '+labels[n])});
+ const a=film.settings;
+ $('summary').textContent='AI detail '+a.ai+'   ·   Local tone '+a.tone+'   ·   Deflicker '+a.flicker+'   ·   '+a.pairs+' pairs matched';
+ $('levels').innerHTML=['Color','Detail','Highlights','Shadows','Temporal'].map((key,j)=>'<div>'+key+'<b>'+a.levels[j]+'</b></div>').join('');
+ $('autoInfo').textContent='ReelMend selected these strengths for the '+film.name+' reel. Individual frames use only the regions that align. Zero means Auto left that adjustment off. The film starts at '+film.native+' and the reference is a separate HD '+(s.film==='t'?'teaser.':'trailer.');
+ readout(focus);magnify(1);setView(view);
+ still=new Image();still.onload=()=>{if(key!==epoch)return;stillReady=true;paint()};still.src=file(s.id+'-comparison.webp');
+ video.onloadedmetadata=()=>{if(key===epoch)video.currentTime=(focus+.18)/24};
+ video.onseeked=()=>{
+   if(key!==epoch||video.seeking)return;
+   videoReady=true;
+   ['play','seek','back','forward'].forEach(id=>$(id).disabled=false);
+   if(!playing){readout(Math.floor(video.currentTime*24+.001));paint()}
+ };
+ video.onerror=()=>{if(key===epoch)fail()};
+ loadClip(s.id+'-comparison.mp4',key);
+}
+async function loadClip(name,key){
+ // Local blobs give exact frame seeking even on hosts without byte ranges.
+ const input=file(name);
+ try {
+   let blob;
+   if(media[name]){
+     const decoded=atob(input.slice(input.indexOf(',')+1));
+     const raw=new Uint8Array(decoded.length);
+     for(let i=0;i<raw.length;i++)raw[i]=decoded.charCodeAt(i);
+     blob=new Blob([raw],{type:'video/mp4'});
+   }else if(location.protocol!=='file:'){
+     const response=await fetch(input,{credentials:'same-origin'});
+     if(!response.ok)throw new Error('Clip not found');
+     blob=new Blob([await response.arrayBuffer()],{type:'video/mp4'});
+   }
+   if(key!==epoch)return;
+   const oldURL=videoURL;
+   videoURL=blob?URL.createObjectURL(blob):null;
+   video.src=videoURL||input;video.preload='auto';video.load();
+   if(oldURL)URL.revokeObjectURL(oldURL)
+ }catch(e){if(key===epoch)fail()}
+}
+function drag(elem,handler){
+ elem.onpointerdown=e=>{elem.setPointerCapture(e.pointerId);handler(e,true)};
+ elem.onpointermove=e=>{if(elem.hasPointerCapture(e.pointerId))handler(e,false)};
+}
+panes.forEach(p=>{
+ const c=p.canvas;
+ let startX=0,startY=0,previous;
+ drag(c,(e,first)=>{
+  const box=c.getBoundingClientRect();
+  if(first){
+    startX=e.clientX;startY=e.clientY;
+    if(zoom===1){center=[(startX-box.left)/box.width,(startY-box.top)/box.height];magnify(2)}
+    previous=center.slice();
+  }else{
+    const edge=.5/zoom;
+    center=[cap(previous[0]+(startX-e.clientX)/box.width/zoom,edge,1-edge),cap(previous[1]+(startY-e.clientY)/box.height/zoom,edge,1-edge)];
+    paint()
+  }
+ });
+ c.ondblclick=()=>magnify(1)
+});
+drag(wipe,e=>{const box=wipe.getBoundingClientRect();split((e.clientX-box.left)*100/box.width)});
+$('divider').oninput=e=>split(+e.target.value);
+$('back').onclick=()=>go(current-1);$('forward').onclick=()=>go(current+1);
+$('seek').oninput=e=>go(+e.target.value);
+$('speed').onchange=e=>{video.playbackRate=+e.target.value};
+$('play').onclick=toggle;
+$('next').onclick=()=>change(at+1);$('prev').onclick=()=>change(at-1);
+['abc','ab','bc'].forEach(m=>$(m).onclick=()=>setView(m));
+['fit','two','four'].forEach((id,i)=>$(id).onclick=()=>magnify(2**i));
+$('reset').onclick=()=>{setView('abc');magnify(1);if(videoReady)go(focus)};
+$('rights').onclick=$('credits').onclick=()=>{stop();$('dialog').showModal();$('dialog').scrollTop=0};
+$('close').onclick=()=>$('dialog').close();
+document.onkeydown=e=>{
+ if($('dialog').open||e.target.matches('input,select')||e.metaKey||e.ctrlKey||e.altKey)return;
+ if(e.key==='ArrowRight')change(at+1);
+ if(e.key==='ArrowLeft')change(at-1);
+ if(e.code==='Space'&&!e.target.matches('button,summary,a')){e.preventDefault();toggle()}
+};
+document.addEventListener('visibilitychange',()=>{if(document.hidden)stop()});
+change(0);
+
+</script>
+</body></html>
